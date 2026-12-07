@@ -49,6 +49,9 @@ export const transferEventsQuery = ({
           amount: {
             isNull: ${nonFungible}
           }
+          # movements have their own table. The field is null for an issuance
+          # or a redemption, which distinctFrom keeps
+          isInternalTransfer: { distinctFrom: true }
         }
       ) {
         totalCount
@@ -93,7 +96,7 @@ export const transferEventsQuery = ({
   return query;
 };
 
-// Movements are the internal transfers that no instruction made
+// Movements are the transfers between two holders of one Identity
 export const portfolioMovementsQuery = ({
   offset,
   pageSize,
