@@ -159,3 +159,10 @@ export function padWithLeadingZeros(id: string): string {
 export function removeLeadingZeros(id: string): string {
   return id.replace(/^0+/, '');
 }
+
+export const formatNameAndTicker = (
+  tokenDetails: { name: string; ticker?: string } | undefined,
+) =>
+  tokenDetails
+    ? `${tokenDetails.name}${tokenDetails.ticker ? ` (${tokenDetails.ticker})` : ''}`
+    : null;

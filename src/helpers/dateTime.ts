@@ -14,13 +14,17 @@ export const removeTimezoneOffset = (date: Date | null | undefined) => {
   return date ? new Date(date.toISOString().slice(0, -1)) : null;
 };
 
+// Parse input to a local date string
+// Input with an ambiguous timezone is assumed to be UTC
 export const toParsedDate = (timestamp: string | number) => {
-  return moment(timestamp).format('MMM D, YYYY');
+  return moment.utc(timestamp).local().format('MMM D, YYYY');
 };
 
+// Format input as a local date and time
+// Input with an ambiguous timezone is assumed to be UTC
 export const toFormattedTimestamp = (
   timestamp: moment.MomentInput,
   format: string,
 ) => {
-  return moment(timestamp).format(format);
+  return moment.utc(timestamp).local().format(format);
 };

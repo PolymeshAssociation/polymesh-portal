@@ -67,30 +67,79 @@ export function convertNameValueObjectsArray(args: object[]): object {
   return args;
 }
 
-const processBalancesArgs = (
-  args: object | object[],
-  polyxKeysToConvert: string[],
-) => {
-  const processedArgs: object = args;
+// Argument names are snake_case when read from the chain (`new_free`) and
+// camelCase when read from the middleware (`newFree`)
+const normalizeName = (name: string) =>
+  name.replace(/[\s_]/g, '').toLowerCase();
 
-  if (typeof processedArgs === 'object' && !Array.isArray(processedArgs)) {
-    polyxKeysToConvert.forEach((key: string) => {
-      if (key in args) {
-        const arg = (args as Record<string, number | string>)[key];
+// Call arguments that are an amount of POLYX, by pallet
+const POLYX_ARGS: Record<string, string[]> = {
+  balances: ['value', 'amount', 'newFree', 'newReserved', 'delta'],
+  pips: ['deposit'],
+  protocolfee: ['baseFee'],
+  relayer: ['amount', 'polyxLimit'],
+  revive: ['value', 'storageDepositLimit'],
+  staking: [
+    'value',
+    'maxAdditional',
+    'newValue',
+    'maybeTotal',
+    'minNominatorBond',
+    'minValidatorBond',
+  ],
+  treasury: ['amount'],
+};
 
-        const argAsBig = new BigNumber(
-          typeof arg === 'string' ? arg.replaceAll(',', '') : arg,
-        );
+// Arguments holding POLYX amounts one level down, in an object or a list of them
+const NESTED_POLYX_ARGS: Record<string, string[]> = {
+  bridge: ['bridgeTx', 'bridgeTxs'],
+  treasury: ['beneficiaries'],
+};
 
-        if (!argAsBig.isNaN()) {
-          (processedArgs as Record<string, string>)[key] = `${formatBalance(
-            argAsBig.dividedBy(1000000).toString(),
-          )} POLYX`;
-        }
-      }
-    });
+const toPolyx = (value: unknown) => {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+
+  const amount = new BigNumber(
+    typeof value === 'string' ? value.replaceAll(',', '') : value,
+  );
+  return amount.isNaN()
+    ? null
+    : `${formatBalance(amount.dividedBy(1000000).toString())} POLYX`;
+};
+
+const formatPolyxArgs = (args: unknown, polyxArgs: string[]): unknown => {
+  if (Array.isArray(args)) {
+    return args.map((entry) => formatPolyxArgs(entry, polyxArgs));
   }
-  return processedArgs;
+  if (!args || typeof args !== 'object') return args;
+
+  const names = polyxArgs.map(normalizeName);
+
+  return Object.fromEntries(
+    Object.entries(args).map(([key, arg]) => {
+      if (!names.includes(normalizeName(key))) return [key, arg];
+      // A staking `ConfigOp` carries its value under `Set`, or `set` on chain
+      const value = arg && typeof arg === 'object' ? (arg.Set ?? arg.set) : arg;
+      return [key, toPolyx(value) ?? arg];
+    }),
+  );
+};
+
+const formatCallPolyxArgs = (module: string, args: unknown): unknown => {
+  if (!args || typeof args !== 'object') return args;
+
+  const pallet = normalizeName(module);
+  const nestedNames = (NESTED_POLYX_ARGS[pallet] ?? []).map(normalizeName);
+  const withNested = Object.fromEntries(
+    Object.entries(args).map(([key, arg]) => [
+      key,
+      nestedNames.includes(normalizeName(key))
+        ? formatPolyxArgs(arg, ['amount'])
+        : arg,
+    ]),
+  );
+
+  return formatPolyxArgs(withNested, POLYX_ARGS[pallet] ?? []);
 };
 
 export function precessCallIndex(
@@ -142,7 +191,6 @@ export function processCallParameters(
     { module: 'section', call: 'method', args: 'args' },
     { module: 'module', call: 'call', args: 'args' },
     { module: 'callModule', call: 'callFunction', args: 'callArgs' },
-    { module: 'call_module', call: 'call_function', args: 'call_args' },
   ];
 
   const indexOfKeys = callKeys.findIndex((entry) => {
@@ -163,49 +211,7 @@ export function processCallParameters(
     // args or historical transaction as a name value pair.
     objCopy[argKey] = convertNameValueObjectsArray(objCopy[argKey]);
 
-    let polyxKeysToConvert: string[] = [];
-    switch (objCopy[moduleKey]) {
-      case 'Balances': {
-        polyxKeysToConvert = ['value', 'amount', 'new_free', 'new_reserved'];
-        break;
-      }
-      case 'Relayer': {
-        polyxKeysToConvert = ['amount', 'polyx_limit'];
-        break;
-      }
-      case 'Protocol Fee': {
-        polyxKeysToConvert = ['base_fee'];
-        break;
-      }
-      case 'Staking': {
-        polyxKeysToConvert = ['value', 'max_additional', 'new_value'];
-        break;
-      }
-      case 'Bridge': {
-        polyxKeysToConvert = ['amount'];
-        break;
-      }
-      case 'Pips': {
-        polyxKeysToConvert = ['deposit'];
-        break;
-      }
-      case 'Treasury': {
-        polyxKeysToConvert = ['amount'];
-        if (objCopy[callKey].toLowerCase() === 'disbursement') {
-          objCopy[argKey].beneficiaries = objCopy[argKey].beneficiaries.map(
-            (entry: { id: string; amount: number }) => {
-              return processBalancesArgs(entry, polyxKeysToConvert);
-            },
-          );
-          break;
-        }
-        break;
-      }
-      default:
-        break;
-    }
-
-    objCopy[argKey] = processBalancesArgs(objCopy[argKey], polyxKeysToConvert);
+    objCopy[argKey] = formatCallPolyxArgs(objCopy[moduleKey], objCopy[argKey]);
     return objCopy;
   }
 

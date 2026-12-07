@@ -22,6 +22,9 @@ export const columns = [
     cell: (info) => {
       const { extrinsicIdx, createdBlockId, proposalId } =
         info.getValue() as IIdData;
+      if (extrinsicIdx === null) {
+        return proposalId;
+      }
       const handleClick = (e: React.MouseEvent<HTMLElement>) => {
         e.stopPropagation();
         window.open(

@@ -1,10 +1,12 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { Icon } from '~/components';
-import { formatBalance } from '~/helpers/formatters';
+import { formatBalance, formatNameAndTicker } from '~/helpers/formatters';
 import { AssetIdCell } from '../../../../components/AssetIdCell';
 import { AddressCell } from '../NftAssetTable/components/AddressCell';
 import { DateCell } from '../NftAssetTable/components/DateCell';
 import { IdCell } from '../NftAssetTable/components/IdCell';
+import { TruncatedTextCell } from '../TruncatedTextCell';
+import { MEMO_MAX_WIDTH, NAME_MAX_WIDTH } from '../TruncatedTextCell/constants';
 import { MovementPartyCell } from '../NftAssetTable/components/MovementPartyCell';
 import { PercentageFilter } from './components/PercentageFilter';
 import { TokenCell } from './components/TokenCell';
@@ -15,12 +17,7 @@ import {
   ITransactionItem,
 } from './constants';
 import { createTokenActivityLink } from './helpers';
-import {
-  IconWrapper,
-  IdCellWrapper,
-  StyledDateTimeCell,
-  StyledTime,
-} from './styles';
+import { IconWrapper, IdCellWrapper } from './styles';
 
 const tokenColumnHelper = createColumnHelper<ITokenItem>();
 const transactionColumnHelper = createColumnHelper<ITransactionItem>();
@@ -78,7 +75,7 @@ export const columns = {
       cell: (info) => {
         const data = info.getValue();
         if (!data) return '';
-        return <DateCell data={data} />;
+        return <DateCell data={data} compact />;
       },
     }),
     transactionColumnHelper.accessor('from', {
@@ -98,10 +95,12 @@ export const columns = {
     transactionColumnHelper.accessor('tokenDetails', {
       header: 'Name',
       enableSorting: false,
-      cell: (info) => {
-        const tokenDetails = info.getValue();
-        return `${tokenDetails?.name}${tokenDetails?.ticker ? ` (${tokenDetails.ticker})` : ''}`;
-      },
+      cell: (info) => (
+        <TruncatedTextCell
+          text={formatNameAndTicker(info.getValue())}
+          maxWidth={NAME_MAX_WIDTH}
+        />
+      ),
     }),
     transactionColumnHelper.accessor('asset', {
       header: 'Asset ID',
@@ -110,6 +109,17 @@ export const columns = {
     transactionColumnHelper.accessor('amount', {
       header: 'Amount',
       cell: (info) => info.getValue(),
+    }),
+    transactionColumnHelper.accessor('memo', {
+      header: 'Memo',
+      enableSorting: false,
+      cell: (info) => (
+        <TruncatedTextCell
+          text={info.getValue()}
+          maxWidth={MEMO_MAX_WIDTH}
+          keepCase
+        />
+      ),
     }),
   ],
   [EAssetsTableTabs.MOVEMENTS]: [
@@ -136,17 +146,7 @@ export const columns = {
     }),
     movementColumnHelper.accessor('dateTime', {
       header: 'Date / Time',
-      cell: (info) => {
-        const data = info.getValue();
-        if (!data) return '';
-        const [date, time] = data.split(' ');
-
-        return (
-          <StyledDateTimeCell>
-            {date} /<StyledTime>{time}</StyledTime>
-          </StyledDateTimeCell>
-        );
-      },
+      cell: (info) => <DateCell data={info.getValue()} compact />,
     }),
     movementColumnHelper.accessor('from', {
       header: 'From',
@@ -159,10 +159,12 @@ export const columns = {
     movementColumnHelper.accessor('tokenDetails', {
       header: 'Name',
       enableSorting: false,
-      cell: (info) => {
-        const tokenDetails = info.getValue();
-        return `${tokenDetails.name}${tokenDetails.ticker ? ` (${tokenDetails.ticker})` : ''}`;
-      },
+      cell: (info) => (
+        <TruncatedTextCell
+          text={formatNameAndTicker(info.getValue())}
+          maxWidth={NAME_MAX_WIDTH}
+        />
+      ),
     }),
     movementColumnHelper.accessor('assetId', {
       header: 'Asset ID',
@@ -171,6 +173,17 @@ export const columns = {
     movementColumnHelper.accessor('amount', {
       header: 'Amount',
       cell: (info) => info.getValue(),
+    }),
+    movementColumnHelper.accessor('memo', {
+      header: 'Memo',
+      enableSorting: false,
+      cell: (info) => (
+        <TruncatedTextCell
+          text={info.getValue()}
+          maxWidth={MEMO_MAX_WIDTH}
+          keepCase
+        />
+      ),
     }),
   ],
 };

@@ -24,7 +24,11 @@ import {
 } from '../../types';
 import { TransferItem } from '../TransferItem';
 import { dedupeAffirmations, getLegErrors } from '../TransferItem/helpers';
-import { createTransactionChunks, createTransactions } from './helpers';
+import {
+  createTransactionChunks,
+  createTransactions,
+  getAllPages,
+} from './helpers';
 import { useTransfersPagination } from './hooks';
 import {
   ClearSelectionButton,
@@ -119,9 +123,12 @@ export const TransfersList: React.FC<ITransfersListProps> = ({ sortBy }) => {
           .slice(currentItems.first - 1, currentItems.last)
           .map(async (instruction) => {
             try {
-              const { data: legs } = await instruction.getLegs();
-              const { data: affirmations } =
-                await instruction.getAffirmations();
+              const legs = await getAllPages((page) =>
+                instruction.getLegs(page),
+              );
+              const affirmations = await getAllPages((page) =>
+                instruction.getAffirmations(page),
+              );
               const details = await instruction.details();
               const uniqueAffirmations = dedupeAffirmations(affirmations);
               const legErrors = await Promise.all(
@@ -129,7 +136,7 @@ export const TransfersList: React.FC<ITransfersListProps> = ({ sortBy }) => {
                   leg,
                   errors: await getLegErrors({
                     leg,
-                    affirmationsData: uniqueAffirmations,
+                    affirmationsData: affirmations,
                     instructionDetails: details,
                     latestBlock: block.toNumber(),
                   }),

@@ -5,7 +5,12 @@ import { DateTimeCell } from './DateTimeCell';
 import { ModuleCell } from './ModuleCell';
 import { VoteCell } from './VotesCell';
 import { StatusCell } from './StatusCell';
-import { StyledInfo, StyledInfoBlock, StyledInfoLink } from '../styles';
+import {
+  StyledInfo,
+  StyledInfoBlock,
+  StyledInfoItem,
+  StyledInfoLink,
+} from '../styles';
 
 interface IDetailsProps {
   item: IMultiSigListItem;
@@ -31,10 +36,6 @@ export const DetailsData: React.FC<IDetailsProps> = ({
   showStatus,
   isHistorical,
 }) => {
-  const subscanUrlCreatedBlock = createSubscanExtrinsicUrl(
-    item.createdBlock.blockId.toString(),
-    item.extrinsicIdx,
-  );
   const subscanUrlUpdatedBlock = createSubscanBlockEventsUrl(
     item.updatedBlock.blockId.toString(),
   );
@@ -42,13 +43,20 @@ export const DetailsData: React.FC<IDetailsProps> = ({
     <StyledInfo>
       <StyledInfoBlock>
         Proposal ID
-        <StyledInfoLink
-          href={subscanUrlCreatedBlock}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {item.proposalId}
-        </StyledInfoLink>
+        {item.extrinsicIdx === null ? (
+          <StyledInfoItem>{item.proposalId}</StyledInfoItem>
+        ) : (
+          <StyledInfoLink
+            href={createSubscanExtrinsicUrl(
+              item.createdBlock.blockId.toString(),
+              item.extrinsicIdx,
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {item.proposalId}
+          </StyledInfoLink>
+        )}
       </StyledInfoBlock>
       {isHistorical && (
         <StyledInfoBlock>
