@@ -35,9 +35,13 @@ const AuthorizationsProvider = ({ children }: IAuthorizationsProviderProps) => {
       try {
         setAuthorizationsLoading(true);
 
-        const accountIncoming = await account.authorizations.getReceived();
+        const accountIncoming = await account.authorizations.getReceived({
+          includeExpired: false,
+        });
         if (identity) {
-          const identityIncoming = await identity.authorizations.getReceived();
+          const identityIncoming = await identity.authorizations.getReceived({
+            includeExpired: false,
+          });
           setIncomingAuthorizations(
             accountIncoming
               .concat(identityIncoming)
@@ -45,9 +49,9 @@ const AuthorizationsProvider = ({ children }: IAuthorizationsProviderProps) => {
           );
           const outgoing = await identity.authorizations.getSent();
           setOutgoingAuthorizations(
-            outgoing.data.sort(
-              (a, b) => a.authId.toNumber() - b.authId.toNumber(),
-            ),
+            outgoing.data
+              .filter((request) => !request.isExpired())
+              .sort((a, b) => a.authId.toNumber() - b.authId.toNumber()),
           );
         } else {
           setIncomingAuthorizations(
