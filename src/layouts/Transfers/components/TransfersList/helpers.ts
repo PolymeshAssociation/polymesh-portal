@@ -1,8 +1,34 @@
 import {
   GenericPolymeshTransaction,
   Instruction,
+  MiddlewarePaginationOptions,
+  PaginationOptions,
+  ResultSet,
 } from '@polymeshassociation/polymesh-sdk/types';
 import { EActionTypes } from '../../types';
+
+// A page holds at most 100 rows when read from the middleware
+export const getAllPages = async <T>(
+  getPage: (
+    page?: PaginationOptions | MiddlewarePaginationOptions,
+  ) => Promise<ResultSet<T>>,
+): Promise<T[]> => {
+  const { data, next } = await getPage();
+  const rows = [...data];
+  let start = next;
+
+  // The chain returns every row at once, so only the middleware's numeric
+  // offset is ever followed
+  while (start && typeof start !== 'string') {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await getPage({ start });
+    if (!page.data.length) break;
+    rows.push(...page.data);
+    start = page.next;
+  }
+
+  return rows;
+};
 
 export const createTransactions = (
   action: `${EActionTypes}`,

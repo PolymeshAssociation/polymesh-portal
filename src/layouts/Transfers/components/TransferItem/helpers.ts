@@ -1,6 +1,7 @@
 import { Polymesh } from '@polymeshassociation/polymesh-sdk';
 import {
   AffirmationStatus,
+  AssetHolder,
   FungibleAsset,
   Identity,
   InstructionAffirmation,
@@ -14,6 +15,8 @@ import {
   getAffirmationIdentifier,
   getAssetHolderIdentifier,
   getSelectedParticipantIdentifiers,
+  getPortfolioNumber,
+  isPortfolioHolder,
 } from '../../helpers';
 
 export const isLastManualAffirmation = ({
@@ -67,6 +70,30 @@ export const getAffirmationStatus = (
   if (!currentAffirmation) return AffirmationStatus.Unknown;
 
   return currentAffirmation.status;
+};
+
+// The status of the portfolio or Account itself. An Identity can have affirmed
+// for one of its portfolios and not for another.
+const getHolderAffirmationStatus = (
+  affirmations: InstructionAffirmation[],
+  holder: AssetHolder,
+) => {
+  const currentAffirmation = affirmations.find((affirmation) => {
+    if (
+      getAffirmationIdentifier(affirmation) !== getAssetHolderIdentifier(holder)
+    ) {
+      return false;
+    }
+    if (!isPortfolioHolder(holder)) return true;
+
+    const { portfolio } = affirmation;
+    return (
+      !!portfolio &&
+      getPortfolioNumber(portfolio) === getPortfolioNumber(holder)
+    );
+  });
+
+  return currentAffirmation?.status ?? AffirmationStatus.Unknown;
 };
 
 export const getSelectedAffirmationStatus = ({
@@ -159,10 +186,7 @@ export const getLegErrors = async ({
             error === TransferError.InsufficientBalance ||
             error === TransferError.InsufficientPortfolioBalance
           ) {
-            const status = getAffirmationStatus(
-              affirmationsData,
-              getAssetHolderIdentifier(from),
-            );
+            const status = getHolderAffirmationStatus(affirmationsData, from);
             return status === AffirmationStatus.Affirmed ? '' : error;
           }
           return error;
@@ -189,14 +213,8 @@ export const getLegErrors = async ({
     instructionDetails.type === InstructionType.SettleOnBlock &&
     instructionDetails.endBlock.toNumber() < latestBlock
   ) {
-    const fromStatus = getAffirmationStatus(
-      affirmationsData,
-      getAssetHolderIdentifier(from),
-    );
-    const toStatus = getAffirmationStatus(
-      affirmationsData,
-      getAssetHolderIdentifier(to),
-    );
+    const fromStatus = getHolderAffirmationStatus(affirmationsData, from);
+    const toStatus = getHolderAffirmationStatus(affirmationsData, to);
     if (
       !(fromStatus === AffirmationStatus.Affirmed) ||
       !(toStatus === AffirmationStatus.Affirmed)
