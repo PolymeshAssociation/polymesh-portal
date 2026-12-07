@@ -1,7 +1,7 @@
 import { ERawMultiSigStatus } from '~/constants/queries/types';
 
 export interface IIdData {
-  extrinsicIdx: number;
+  extrinsicIdx: number | null;
   createdBlockId: string;
   proposalId: number;
 }

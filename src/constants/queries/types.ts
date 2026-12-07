@@ -220,7 +220,8 @@ export interface IMultiSigProposal {
   };
   creatorAccount: string;
   datetime: string;
-  extrinsicIdx: number;
+  // null when no extrinsic is known to have created the proposal
+  extrinsicIdx: number | null;
   proposalId: number;
   rejectionCount: number;
   status: ProposalStatus | ERawMultiSigStatus;

@@ -17,7 +17,7 @@ export const parseRawMultiSigProposal = ({
   createdBlock: { blockId: createdEvent.block.blockId },
   creatorAccount: creatorAccountId ?? '',
   datetime: createdEvent.block.datetime,
-  extrinsicIdx: createdEvent.extrinsic?.extrinsicIdx ?? 0,
+  extrinsicIdx: createdEvent.extrinsic?.extrinsicIdx ?? null,
   approvalCount,
   proposalId,
   rejectionCount,
