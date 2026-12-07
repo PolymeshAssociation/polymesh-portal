@@ -1,5 +1,6 @@
 import { IMultiSigListItem } from '../../../../types';
 import { ArgsTable } from '../ArgsTable';
+import { StyledTableCell, StyledTableWrapper } from '../ArgsTable/styles';
 import { DetailsData } from '../DetailsData';
 import { SignersDropdown } from '../SignersDropdown';
 
@@ -26,12 +27,16 @@ export const ListItemDetails: React.FC<IListItemDetailsProps> = ({
       {detailsExpanded && (
         <>
           <SignersDropdown votes={item.votes} isHistorical={isHistorical} />
-          {item.args && (
+          {item.args ? (
             <ArgsTable
               rawArgs={item.args}
               module={item.module}
               call={item.call}
             />
+          ) : (
+            <StyledTableWrapper>
+              <StyledTableCell>Arguments unavailable</StyledTableCell>
+            </StyledTableWrapper>
           )}
         </>
       )}
