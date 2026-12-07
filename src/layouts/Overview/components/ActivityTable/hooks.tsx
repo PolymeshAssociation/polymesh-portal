@@ -149,6 +149,7 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
           {
             ...getPageOptions(pageIndex, pageSize),
             nonFungible: isNftActivity,
+            isInternalTransfer: false,
           },
         );
         const total = count?.toNumber() ?? 0;

@@ -17,7 +17,6 @@ import {
   EBalanceHolder,
   getBalanceHolder,
   getHolderTransactions,
-  MOVEMENT_FILTERS,
 } from '../../helpers';
 import { columns } from './config';
 import { AssetTableItem, EAssetsTableTabs, ITokenItem } from './constants';
@@ -103,7 +102,7 @@ export const useAssetTable = (currentTab: EAssetsTableTabs) => {
           },
           {
             ...getPageOptions(pageIndex, pageSize),
-            ...(isMovements ? MOVEMENT_FILTERS : {}),
+            isInternalTransfer: isMovements,
             nonFungible: false,
           },
         );

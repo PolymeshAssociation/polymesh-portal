@@ -64,12 +64,6 @@ export const buildBalanceSearchParams = ({
   return params;
 };
 
-// Movements are the transfers within an Identity that no instruction made
-export const MOVEMENT_FILTERS = {
-  isInternalTransfer: true,
-  hasInstruction: false,
-};
-
 // The transactions of the selected Account or portfolio, or of the whole
 // Identity when none is selected
 export const getHolderTransactions = async (

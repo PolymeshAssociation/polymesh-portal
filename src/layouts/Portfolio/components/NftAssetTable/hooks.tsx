@@ -17,7 +17,6 @@ import {
   EBalanceHolder,
   getBalanceHolder,
   getHolderTransactions,
-  MOVEMENT_FILTERS,
 } from '../../helpers';
 import { getNftImageUrl } from '../NftView/helpers';
 import { columns } from './config';
@@ -204,7 +203,7 @@ export const useNftAssetTable = (currentTab: ENftAssetsTableTabs) => {
           },
           {
             ...getPageOptions(pageIndex, pageSize),
-            ...(isMovements ? MOVEMENT_FILTERS : {}),
+            isInternalTransfer: isMovements,
             nonFungible: true,
           },
         );
