@@ -1,18 +1,15 @@
 import { createColumnHelper } from '@tanstack/react-table';
+import { formatNameAndTicker } from '~/helpers/formatters';
 import { INftTransactionItem } from '~/layouts/Overview/components/ActivityTable/constants';
 import { AssetIdCell } from '../../../../components/AssetIdCell';
 import { IIdData } from '../AssetTable/constants';
 import { createTokenActivityLink } from '../AssetTable/helpers';
+import { TruncatedTextCell } from '../TruncatedTextCell';
+import { MEMO_MAX_WIDTH, NAME_MAX_WIDTH } from '../TruncatedTextCell/constants';
 import { AddressCell } from './components/AddressCell';
 import { CollectionFilter } from './components/CollectionFilter';
 import { DateCell } from './components/DateCell';
 import { IdCell } from './components/IdCell';
-import { TruncatedTextCell } from './components/TruncatedTextCell';
-import {
-  formatNameAndTicker,
-  MEMO_MAX_WIDTH,
-  NAME_MAX_WIDTH,
-} from './components/TruncatedTextCell/constants';
 import { MovementPartyCell } from './components/MovementPartyCell';
 import { NftIdsCell } from './components/NftIdsCell';
 import { TickerCell } from './components/TickerCell';

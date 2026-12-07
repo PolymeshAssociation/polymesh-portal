@@ -1,16 +1,12 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { Icon } from '~/components';
-import { formatBalance } from '~/helpers/formatters';
+import { formatBalance, formatNameAndTicker } from '~/helpers/formatters';
 import { AssetIdCell } from '../../../../components/AssetIdCell';
 import { AddressCell } from '../NftAssetTable/components/AddressCell';
 import { DateCell } from '../NftAssetTable/components/DateCell';
 import { IdCell } from '../NftAssetTable/components/IdCell';
-import { TruncatedTextCell } from '../NftAssetTable/components/TruncatedTextCell';
-import {
-  formatNameAndTicker,
-  MEMO_MAX_WIDTH,
-  NAME_MAX_WIDTH,
-} from '../NftAssetTable/components/TruncatedTextCell/constants';
+import { TruncatedTextCell } from '../TruncatedTextCell';
+import { MEMO_MAX_WIDTH, NAME_MAX_WIDTH } from '../TruncatedTextCell/constants';
 import { MovementPartyCell } from '../NftAssetTable/components/MovementPartyCell';
 import { PercentageFilter } from './components/PercentageFilter';
 import { TokenCell } from './components/TokenCell';
