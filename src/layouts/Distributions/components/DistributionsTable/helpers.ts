@@ -27,11 +27,11 @@ export const parseHistoricalDistributions = (
       dateTime: toParsedDate(date.getTime()),
       asset: asset.id,
       currency,
-      amountAfterTax: amountAfterTax.toNumber(),
+      amountAfterTax: amountAfterTax.toString(),
       details: {
-        amount: amount.toNumber(),
-        perShare: perShare.toNumber(),
-        taxPercentage: withheldTax.toNumber(),
+        amount: amount.toString(),
+        perShare: perShare.toString(),
+        taxPercentage: withheldTax.toString(),
         distributionId: `${asset.id}/${distributionId}`,
         portfolio: {
           did: origin.owner.did,
