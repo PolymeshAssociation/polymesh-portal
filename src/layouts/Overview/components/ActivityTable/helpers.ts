@@ -1,9 +1,7 @@
 import { ExtrinsicData } from '@polymeshassociation/polymesh-sdk/types';
-import { hexToUuid } from '@polymeshassociation/polymesh-sdk/utils';
-import { IAssetTransaction } from '~/constants/queries/types';
 import { toParsedDateTime } from '~/helpers/dateTime';
-import { removeLeadingZeros, splitCamelCase } from '~/helpers/formatters';
-import { IHistoricalItem, ITransactionItem } from './constants';
+import { splitCamelCase } from '~/helpers/formatters';
+import { IHistoricalItem } from './constants';
 
 export const parseExtrinsicHistory = async (
   extrinsicHistory: ExtrinsicData[],
@@ -20,38 +18,4 @@ export const parseExtrinsicHistory = async (
     ),
   );
   return parsedData as IHistoricalItem[];
-};
-
-export const parseTokenActivity = (tokenActivity: IAssetTransaction[]) => {
-  return tokenActivity.map(
-    ({
-      createdEvent: {
-        eventIdx,
-        extrinsicIdx,
-        block: { blockId, datetime },
-      },
-      amount,
-      fromIdentityId,
-      toIdentityId,
-      assetId,
-      instructionId,
-      asset,
-    }: IAssetTransaction): ITransactionItem => {
-      return {
-        id: {
-          eventId: `${blockId}-${eventIdx}`,
-          blockId: blockId.toString(),
-          extrinsicIdx,
-          instructionId: instructionId && removeLeadingZeros(instructionId),
-        },
-        dateTime: toParsedDateTime(datetime),
-        from: fromIdentityId || '',
-        to: toIdentityId || '',
-
-        amount: amount ? (amount / 1_000_000).toString() : '0',
-        asset: hexToUuid(assetId),
-        tokenDetails: asset,
-      };
-    },
-  );
 };

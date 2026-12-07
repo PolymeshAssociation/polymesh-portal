@@ -8,20 +8,16 @@ import {
 } from '@tanstack/react-table';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  IMovementQueryResponse,
-  ITransactionsQueryResponse,
-} from '~/constants/queries/types';
 import { AccountContext } from '~/context/AccountContext';
 import { PolymeshContext } from '~/context/PolymeshContext';
 import { PortfolioContext } from '~/context/PortfolioContext';
-import {
-  portfolioMovementsQuery,
-  transferEventsQuery,
-} from '~/helpers/graphqlQueries';
 import { notifyError } from '~/helpers/notifications';
-import { EBalanceHolder, getBalanceHolder } from '../../helpers';
-import { getPortfolioNumber } from '../AssetTable/helpers';
+import { getPageOptions } from '~/helpers/pagination';
+import {
+  EBalanceHolder,
+  getBalanceHolder,
+  getHolderTransactions,
+} from '../../helpers';
 import { getNftImageUrl } from '../NftView/helpers';
 import { columns } from './config';
 import { ENftAssetsTableTabs, INftAssetItem, TNftTableItem } from './constants';
@@ -63,7 +59,7 @@ export const useNftAssetTable = (currentTab: ENftAssetsTableTabs) => {
   const selectedPortfolioId =
     selectedHolder === EBalanceHolder.PORTFOLIO ? portfolioId : null;
   const {
-    api: { gqlClient },
+    api: { sdk },
     state: { middlewareMetadata },
   } = useContext(PolymeshContext);
   const { identity } = useContext(AccountContext);
@@ -182,7 +178,7 @@ export const useNftAssetTable = (currentTab: ENftAssetsTableTabs) => {
         currentTab !== ENftAssetsTableTabs.MOVEMENTS) ||
       portfolioLoading ||
       !identity ||
-      !gqlClient ||
+      !sdk ||
       !middlewareMetadata
     ) {
       return;
@@ -192,59 +188,32 @@ export const useNftAssetTable = (currentTab: ENftAssetsTableTabs) => {
 
     setTableData([]);
     setTableDataLoading(true);
-    const offset = pageIndex * pageSize;
 
     (async () => {
       try {
-        if (currentTab === ENftAssetsTableTabs.MOVEMENTS) {
-          const getMovementFilterParams = () => {
-            if (selectedHolder === EBalanceHolder.ACCOUNT) {
-              return { accountAddress: address };
-            }
-            if (selectedHolder === EBalanceHolder.ALL) {
-              return { identityId: identity.did };
-            }
-            return {
-              portfolioNumber: getPortfolioNumber(
-                identity.did,
-                selectedPortfolioId,
-              ),
-            };
-          };
-          const { data } = await gqlClient.query<IMovementQueryResponse>({
-            query: portfolioMovementsQuery({
-              offset,
-              pageSize,
-              nonFungible: true,
-              ...getMovementFilterParams(),
-            }),
-          });
-          const parsedMovements = parseNftMovements(data);
-          setTableData(parsedMovements);
-          setTotalItems(data.assetTransactions.totalCount);
-          setTotalPages(
-            Math.ceil(data.assetTransactions.totalCount / pageSize),
-          );
-        } else {
-          const { data: transfers } =
-            await gqlClient.query<ITransactionsQueryResponse>({
-              query: transferEventsQuery({
-                identityId: identity.did,
-                portfolioId: selectedPortfolioId,
-                accountAddress:
-                  selectedHolder === EBalanceHolder.ACCOUNT ? address : null,
-                offset,
-                pageSize,
-                nonFungible: true,
-              }),
-            });
-          const data = parseNftTransactions(transfers);
-          setTableData(data);
-          setTotalItems(transfers.assetTransactions.totalCount);
-          setTotalPages(
-            Math.ceil(transfers.assetTransactions.totalCount / pageSize),
-          );
-        }
+        const isMovements = currentTab === ENftAssetsTableTabs.MOVEMENTS;
+        const { data, count } = await getHolderTransactions(
+          {
+            sdk,
+            identity,
+            allPortfolios,
+            accountAddress:
+              selectedHolder === EBalanceHolder.ACCOUNT ? address : null,
+            portfolioId: selectedPortfolioId,
+          },
+          {
+            ...getPageOptions(pageIndex, pageSize),
+            isInternalTransfer: isMovements,
+            nonFungible: true,
+          },
+        );
+        const total = count?.toNumber() ?? 0;
+
+        setTableData(
+          isMovements ? parseNftMovements(data) : parseNftTransactions(data),
+        );
+        setTotalItems(total);
+        setTotalPages(Math.ceil(total / pageSize));
       } catch (error) {
         notifyError((error as Error).message);
       } finally {
@@ -256,7 +225,8 @@ export const useNftAssetTable = (currentTab: ENftAssetsTableTabs) => {
   }, [
     address,
     currentTab,
-    gqlClient,
+    sdk,
+    allPortfolios,
     identity,
     middlewareMetadata,
     pageIndex,

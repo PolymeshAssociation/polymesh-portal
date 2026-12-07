@@ -65,8 +65,16 @@ export const RewardsTable = () => {
     tableLoading,
     totalItems,
     downloadAllPages,
-    downloadDisabled,
+    downloadProgress,
   } = useRewardTable(tab, initialPage, initialPageSize);
+
+  const downloadButtonText = useMemo(() => {
+    if (!downloadProgress) return 'Download Reward Data';
+    const { read, total } = downloadProgress;
+    return total
+      ? `Downloading ${read.toLocaleString()} of ${total.toLocaleString()}`
+      : 'Downloading';
+  }, [downloadProgress]);
 
   const tableState = table.getState();
   const {
@@ -97,9 +105,9 @@ export const RewardsTable = () => {
         loading={tableLoading}
         totalItems={totalItems}
         downloadButton={{
-          buttonText: 'Download Reward Data',
+          buttonText: downloadButtonText,
           handleDownloadClick: downloadAllPages,
-          disabled: downloadDisabled,
+          disabled: !!downloadProgress,
         }}
       />
     )

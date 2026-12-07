@@ -1,5 +1,4 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { Icon } from '~/components';
 import { formatBalance, formatNameAndTicker } from '~/helpers/formatters';
 import { AssetIdCell } from '../../../../components/AssetIdCell';
 import { AddressCell } from '../NftAssetTable/components/AddressCell';
@@ -17,7 +16,6 @@ import {
   ITransactionItem,
 } from './constants';
 import { createTokenActivityLink } from './helpers';
-import { IconWrapper, IdCellWrapper } from './styles';
 
 const tokenColumnHelper = createColumnHelper<ITokenItem>();
 const transactionColumnHelper = createColumnHelper<ITransactionItem>();
@@ -123,24 +121,13 @@ export const columns = {
     }),
   ],
   [EAssetsTableTabs.MOVEMENTS]: [
-    movementColumnHelper.accessor('movementId', {
+    movementColumnHelper.accessor('id', {
       header: 'Id',
       enableSorting: false,
       cell: (info) => {
         const data = info.getValue();
-
-        const handleClick = () =>
-          window.open(
-            `${import.meta.env.VITE_SUBSCAN_URL}extrinsic/${data}`,
-            '_blank',
-          );
         return (
-          <IdCellWrapper onClick={handleClick}>
-            <IconWrapper>
-              <Icon name="ArrowTopRight" />
-            </IconWrapper>
-            {data}
-          </IdCellWrapper>
+          <IdCell link={createTokenActivityLink(data)} label={data.eventId} />
         );
       },
     }),

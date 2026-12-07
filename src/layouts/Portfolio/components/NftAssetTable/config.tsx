@@ -146,13 +146,14 @@ export const columns = {
     }),
   ],
   [ENftAssetsTableTabs.MOVEMENTS]: [
-    movementColumnHelper.accessor('movementId', {
+    movementColumnHelper.accessor('id', {
       header: 'Id',
       enableSorting: false,
       cell: (info) => {
         const data = info.getValue();
-        const link = `${import.meta.env.VITE_SUBSCAN_URL}extrinsic/${data}`;
-        return <IdCell link={link} label={data} />;
+        return (
+          <IdCell link={createTokenActivityLink(data)} label={data.eventId} />
+        );
       },
     }),
     movementColumnHelper.accessor('dateTime', {

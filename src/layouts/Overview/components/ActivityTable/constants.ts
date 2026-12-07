@@ -19,19 +19,6 @@ export interface IIdData {
   instructionId: string | null;
 }
 
-export interface ITransactionItem {
-  id: IIdData;
-  dateTime: string;
-  from: string;
-  to: string;
-  amount: string;
-  asset: string;
-  tokenDetails: {
-    name: string;
-    ticker: string;
-  };
-}
-
 export interface IHistoricalItem {
   extrinsicId: string;
   dateTime: string;

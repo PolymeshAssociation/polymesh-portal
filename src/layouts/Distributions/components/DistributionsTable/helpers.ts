@@ -1,67 +1,43 @@
-// import { Balance } from '@polymeshassociation/polymesh-sdk/types';
-import { balanceToBigNumber } from '@polymeshassociation/polymesh-sdk/utils/conversion';
-import { hexToUuid } from '@polymeshassociation/polymesh-sdk/utils';
-import {
-  // ITransferEvent,
-  // ITicker,
-  // IDividend,
-  IDistribution,
-} from '~/constants/queries/types';
+import { ReceivedDistributionPayment } from '@polymeshassociation/polymesh-sdk/types';
 import { toParsedDate } from '~/helpers/dateTime';
 import { IHistoricalDistribution } from './constants';
 
 export const parseHistoricalDistributions = (
-  distributions: IDistribution[],
-) => {
-  return distributions.map(
+  payments: ReceivedDistributionPayment[],
+): IHistoricalDistribution[] =>
+  payments.map(
     ({
-      createdEvent: {
-        eventIdx,
-        block: { blockId, datetime },
-      },
-      distributionId,
+      blockNumber,
+      eventIndex,
+      date,
+      asset,
+      currency,
       amount,
       amountAfterTax,
-      tax,
-      distribution: {
-        currency,
-        perShare,
-        assetId,
-        portfolioId,
-        portfolio: { name: portfolioName },
+      perShare,
+      withheldTax,
+      distributionId,
+      origin,
+      originName,
+    }) => ({
+      id: {
+        eventId: `${blockNumber}-${eventIndex}`,
+        blockId: blockNumber.toString(),
       },
-    }) => {
-      return {
-        id: {
-          eventId: `${blockId}-${eventIdx}`,
-          blockId: blockId.toString(),
+      dateTime: toParsedDate(date.getTime()),
+      asset: asset.id,
+      currency,
+      amountAfterTax: amountAfterTax.toString(),
+      details: {
+        amount: amount.toString(),
+        perShare: perShare.toString(),
+        taxPercentage: withheldTax.toString(),
+        distributionId: `${asset.id}/${distributionId}`,
+        portfolio: {
+          did: origin.owner.did,
+          id: 'id' in origin ? origin.id.toNumber() : 0,
+          name: originName,
         },
-        dateTime: toParsedDate(datetime),
-        asset: hexToUuid(assetId),
-        currency: { id: hexToUuid(currency.id), ticker: currency.ticker },
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
-        amountAfterTax: balanceToBigNumber(Number(amountAfterTax)).toNumber(),
-        details: {
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-ignore
-          amount: balanceToBigNumber(Number(amount)).toNumber(),
-          perShare: balanceToBigNumber(
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore
-            Number(perShare),
-          ).toNumber(),
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-ignore
-          taxPercentage: balanceToBigNumber(Number(tax)).toNumber() * 100,
-          distributionId,
-          portfolio: {
-            did: portfolioId.split('/')[0],
-            id: Number(portfolioId.split('/')[1]),
-            name: portfolioName,
-          },
-        },
-      } as IHistoricalDistribution;
-    },
+      },
+    }),
   );
-};

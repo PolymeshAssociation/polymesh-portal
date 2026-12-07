@@ -7,22 +7,25 @@ import {
   ColumnDef,
   PaginationState,
 } from '@tanstack/react-table';
+import { ProposalStatus } from '@polymeshassociation/polymesh-sdk/types';
 import { PolymeshContext } from '~/context/PolymeshContext';
 import { useMultiSigContext } from '~/context/MultiSigContext';
-import { getMultisigProposalsQuery } from '~/helpers/graphqlQueries';
 import { notifyError } from '~/helpers/notifications';
-import {
-  ERawMultiSigStatus,
-  IProposalQueryResponse,
-  IMultiSigProposalArgs,
-  IRawMultiSigProposal,
-} from '~/constants/queries/types';
-import { splitCamelCase, splitByUnderscore } from '~/helpers/formatters';
-import { IMultiSigListItem, TMultiSigArgs } from '../../types';
+import { getPageOptions } from '~/helpers/pagination';
+import { IMultiSigListItem } from '../../types';
 import { IHistoricalMultiSigProposals } from './constants';
 import { columns } from './config';
-import { parseRawMultiSigProposal } from '../../helpers';
+import { parseHistoricalProposal } from '../../helpers';
 import { AccountContext } from '~/context/AccountContext';
+
+// Every proposal that can no longer be voted on
+const HISTORICAL_STATUSES = [
+  ProposalStatus.Successful,
+  ProposalStatus.Failed,
+  ProposalStatus.Rejected,
+  ProposalStatus.Expired,
+  ProposalStatus.Invalid,
+];
 
 export const useMultiSigTable = () => {
   const [proposalsList, setProposalsList] = useState<IMultiSigListItem[]>([]);
@@ -38,13 +41,11 @@ export const useMultiSigTable = () => {
   const [tableLoading, setTableLoading] = useState(false);
 
   const {
-    api: { gqlClient },
     state: { middlewareMetadata },
   } = useContext(PolymeshContext);
   const { multiSigAccount } = useContext(AccountContext);
 
-  const { multiSigAccountKey, requiredSignatures, multiSigLoading } =
-    useMultiSigContext();
+  const { requiredSignatures, multiSigLoading } = useMultiSigContext();
   const multiSigAccountRef = useRef<string | undefined>('');
 
   const getProposalById = (proposalId: number) => {
@@ -65,12 +66,7 @@ export const useMultiSigTable = () => {
     if (multiSigLoading) {
       return;
     }
-    if (
-      !gqlClient ||
-      !multiSigAccountKey ||
-      !multiSigAccount ||
-      !middlewareMetadata
-    ) {
+    if (!multiSigAccount || !middlewareMetadata) {
       setTotalItems(0);
       setTotalPages(0);
       setTableData([]);
@@ -80,75 +76,44 @@ export const useMultiSigTable = () => {
       return;
     }
 
-    const mapProposal = (rawProposal: IRawMultiSigProposal) => {
-      const { extrinsic } = rawProposal.createdEvent;
-      const extrinsicArgs = extrinsic?.args as IMultiSigProposalArgs | null;
-
-      // Proposals made by another call, such as a bridge batch, carry no
-      // `proposal` argument: show that call instead
-      const {
-        section = extrinsic?.moduleId ?? '',
-        method = extrinsic?.callId ?? '',
-        args = (extrinsicArgs ?? {}) as TMultiSigArgs,
-      } = extrinsicArgs?.proposal ?? {};
-      const expiry = extrinsicArgs?.expiry
-        ? new Date(Number(extrinsicArgs.expiry))
-        : null;
-
-      return {
-        ...parseRawMultiSigProposal(rawProposal),
-        args,
-        call: splitByUnderscore(method),
-        expiry,
-        module: splitCamelCase(section),
-      };
-    };
-
     (async () => {
       try {
-        const {
-          data: {
-            multiSigProposals: { nodes, totalCount },
-          },
-        } = await gqlClient.query<IProposalQueryResponse>({
-          query: getMultisigProposalsQuery({
-            multisigId: multiSigAccountKey,
-            offset: pageIndex * pageSize,
-            pageSize,
-            isHistorical: true,
-          }),
+        const { data, count } = await multiSigAccount.getHistoricalProposals({
+          ...getPageOptions(pageIndex, pageSize),
+          status: HISTORICAL_STATUSES,
         });
+        const total = count?.toNumber() ?? 0;
 
-        const list: IMultiSigListItem[] = nodes.map(mapProposal);
+        const list = data.map(parseHistoricalProposal);
         const table = list.map(
           ({
             proposalId,
             extrinsicIdx,
-            createdBlock: { blockId },
+            createdBlockId,
             creatorAccount,
             module,
             call,
             approvalCount,
             rejectionCount,
-            datetime,
+            createdAt,
             status,
-          }: IMultiSigListItem) => ({
+          }) => ({
             id: {
               extrinsicIdx,
-              createdBlockId: blockId.toString(),
+              createdBlockId,
               proposalId,
             },
             creatorAccount,
             module,
             call,
             votes: { approvalCount, rejectionCount },
-            datetime,
-            status: status as ERawMultiSigStatus,
+            createdAt,
+            status,
           }),
         );
 
-        setTotalItems(totalCount);
-        setTotalPages(Math.ceil(totalCount / pageSize));
+        setTotalItems(total);
+        setTotalPages(Math.ceil(total / pageSize));
         setTableData(table);
         setProposalsList(list);
       } catch (error) {
@@ -163,8 +128,6 @@ export const useMultiSigTable = () => {
       }
     })();
   }, [
-    gqlClient,
-    multiSigAccountKey,
     requiredSignatures,
     pageSize,
     pageIndex,

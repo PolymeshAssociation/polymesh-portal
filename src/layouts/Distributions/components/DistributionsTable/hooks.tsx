@@ -10,14 +10,12 @@ import { AccountContext } from '~/context/AccountContext';
 import { IHistoricalDistribution } from './constants';
 import { columns } from './config';
 import { parseHistoricalDistributions } from './helpers';
-import { historicalDistributionsQuery } from '~/helpers/graphqlQueries';
 import { notifyError } from '~/helpers/notifications';
-import { IDistributionsQueryResponse } from '~/constants/queries/types';
+import { getPageOptions } from '~/helpers/pagination';
 import { PolymeshContext } from '~/context/PolymeshContext';
 
 export const useDistributionsTable = () => {
   const {
-    api: { gqlClient },
     state: { middlewareMetadata },
   } = useContext(PolymeshContext);
   const [{ pageIndex, pageSize }, setPagination] = useState<PaginationState>({
@@ -40,7 +38,7 @@ export const useDistributionsTable = () => {
   }, [identity]);
 
   useEffect(() => {
-    if (!identity || !gqlClient || !middlewareMetadata) {
+    if (!identity || !middlewareMetadata) {
       setTableData([]);
       identityRef.current = undefined;
       return;
@@ -50,22 +48,14 @@ export const useDistributionsTable = () => {
 
     (async () => {
       try {
-        const { data } = await gqlClient.query<IDistributionsQueryResponse>({
-          query: historicalDistributionsQuery({
-            did: identity.did,
-            offset: pageIndex * pageSize,
-            pageSize,
-          }),
-        });
-        const parsedData = parseHistoricalDistributions(
-          data.distributionPayments.nodes,
+        const { data, count } = await identity.getDistributionPayments(
+          getPageOptions(pageIndex, pageSize),
         );
+        const total = count?.toNumber() ?? 0;
 
-        setTableData(parsedData);
-        setTotalItems(data.distributionPayments.totalCount);
-        setTotalPages(
-          Math.ceil(data.distributionPayments.totalCount / pageSize),
-        );
+        setTableData(parseHistoricalDistributions(data));
+        setTotalItems(total);
+        setTotalPages(Math.ceil(total / pageSize));
       } catch (error) {
         notifyError((error as Error).message);
       } finally {
@@ -73,7 +63,7 @@ export const useDistributionsTable = () => {
         setTableLoading(false);
       }
     })();
-  }, [identity, pageIndex, pageSize, gqlClient, middlewareMetadata]);
+  }, [identity, pageIndex, pageSize, middlewareMetadata]);
 
   const pagination = useMemo(
     () => ({

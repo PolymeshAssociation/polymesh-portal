@@ -1,6 +1,6 @@
 import { Nft } from '@polymeshassociation/polymesh-sdk/types';
 import { INftTransactionItem } from '~/layouts/Overview/components/ActivityTable/constants';
-import { IMovementParty } from '../AssetTable/constants';
+import { IIdData, IMovementParty } from '../AssetTable/constants';
 
 export enum ENftAssetsTableTabs {
   COLLECTIONS = 'collections',
@@ -37,7 +37,7 @@ export interface INftAssetItem {
 }
 
 export interface INftMovementItem {
-  movementId: string;
+  id: IIdData;
   collection: string;
   dateTime: string;
   from: IMovementParty;

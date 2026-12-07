@@ -42,7 +42,7 @@ export const columns = [
   }),
   columnHelper.accessor('currency', {
     header: 'Distribution Asset',
-    cell: (info) => <AssetIdCell assetId={info.getValue().id} />,
+    cell: (info) => <AssetIdCell assetId={info.getValue()} />,
   }),
   columnHelper.accessor('amountAfterTax', {
     header: 'Amount After Tax',

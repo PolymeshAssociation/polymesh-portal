@@ -36,19 +36,16 @@ export const DetailsData: React.FC<IDetailsProps> = ({
   showStatus,
   isHistorical,
 }) => {
-  const subscanUrlUpdatedBlock = createSubscanBlockEventsUrl(
-    item.updatedBlock.blockId.toString(),
-  );
   return (
     <StyledInfo>
       <StyledInfoBlock>
         Proposal ID
-        {item.extrinsicIdx === null ? (
+        {item.createdBlockId === null || item.extrinsicIdx === null ? (
           <StyledInfoItem>{item.proposalId}</StyledInfoItem>
         ) : (
           <StyledInfoLink
             href={createSubscanExtrinsicUrl(
-              item.createdBlock.blockId.toString(),
+              item.createdBlockId,
               item.extrinsicIdx,
             )}
             target="_blank"
@@ -58,15 +55,15 @@ export const DetailsData: React.FC<IDetailsProps> = ({
           </StyledInfoLink>
         )}
       </StyledInfoBlock>
-      {isHistorical && (
+      {isHistorical && item.updatedBlockId !== null && (
         <StyledInfoBlock>
           Updated Block
           <StyledInfoLink
-            href={subscanUrlUpdatedBlock}
+            href={createSubscanBlockEventsUrl(item.updatedBlockId)}
             target="_blank"
             rel="noopener noreferrer"
           >
-            {item.updatedBlock.blockId.toString()}
+            {item.updatedBlockId}
           </StyledInfoLink>
         </StyledInfoBlock>
       )}
@@ -92,8 +89,16 @@ export const DetailsData: React.FC<IDetailsProps> = ({
       </StyledInfoBlock>
       <StyledInfoBlock>
         Created at
-        <DateTimeCell date={item.datetime} />
+        <DateTimeCell date={item.createdAt} fallback="-" />
       </StyledInfoBlock>
+      {item.failureReason && (
+        <StyledInfoBlock>
+          Failure reason
+          <StyledInfoItem title={item.failureReason.details ?? undefined}>
+            {item.failureReason.errorType}
+          </StyledInfoItem>
+        </StyledInfoBlock>
+      )}
       <StyledInfoBlock className="right">
         {showStatus ? (
           <>
@@ -103,7 +108,7 @@ export const DetailsData: React.FC<IDetailsProps> = ({
         ) : (
           <>
             Expiry
-            <DateTimeCell date={item.expiry} />
+            <DateTimeCell date={item.expiry} fallback="Never" />
           </>
         )}
       </StyledInfoBlock>

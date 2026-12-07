@@ -13,6 +13,7 @@ import { InstructionsContext } from '~/context/InstructionsContext';
 import { PolymeshContext } from '~/context/PolymeshContext';
 import { useTransactionStatusContext } from '~/context/TransactionStatusContext';
 import { notifyError } from '~/helpers/notifications';
+import { getAllPages } from '~/helpers/pagination';
 import { useWindowWidth } from '~/hooks/utility';
 import { calculateCounterparties } from '../../helpers';
 import {
@@ -24,11 +25,7 @@ import {
 } from '../../types';
 import { TransferItem } from '../TransferItem';
 import { dedupeAffirmations, getLegErrors } from '../TransferItem/helpers';
-import {
-  createTransactionChunks,
-  createTransactions,
-  getAllPages,
-} from './helpers';
+import { createTransactionChunks, createTransactions } from './helpers';
 import { useTransfersPagination } from './hooks';
 import {
   ClearSelectionButton,
