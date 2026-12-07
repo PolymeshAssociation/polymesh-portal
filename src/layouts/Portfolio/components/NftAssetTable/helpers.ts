@@ -1,16 +1,15 @@
 import {
   AccountCollection,
+  HistoricHolderTransaction,
   Nft,
 } from '@polymeshassociation/polymesh-sdk/types';
-import { hexToUuid } from '@polymeshassociation/polymesh-sdk/utils';
-import {
-  IMovementQueryResponse,
-  ITransactionsQueryResponse,
-} from '~/constants/queries/types';
 import { IPortfolioData } from '~/context/PortfolioContext/constants';
-import { toParsedDateTime } from '~/helpers/dateTime';
-import { removeLeadingZeros } from '~/helpers/formatters';
 import { INftTransactionItem } from '~/layouts/Overview/components/ActivityTable/constants';
+import {
+  parseHolderTransaction,
+  parseMovementParties,
+  parseTransactionParties,
+} from '../AssetTable/helpers';
 import { getNftImageUrl } from '../NftView/helpers';
 import { ICollectionItem, INftMovementItem } from './constants';
 
@@ -155,77 +154,33 @@ export const parseNftAssetsFromPortfolios = async (
   return nftAssets.flat();
 };
 
-export const parseNftMovements = ({
-  assetTransactions,
-}: IMovementQueryResponse) =>
-  (assetTransactions.nodes.map(
-    ({
-      id,
-      nftIds,
-      asset,
-      assetId,
-      fromPortfolio,
-      fromAccountId,
-      toPortfolio,
-      toAccountId,
-      createdEvent,
-      memo,
-    }) => {
-      const [paddedBlockId, paddedEventIdx] = id.split('/');
+const getNftIds = (transaction: HistoricHolderTransaction) =>
+  'nfts' in transaction ? transaction.nfts.map(({ id }) => id.toString()) : [];
 
-      return {
-        movementId: `${removeLeadingZeros(paddedBlockId)}-${removeLeadingZeros(paddedEventIdx)}`,
-        collection: hexToUuid(assetId),
-        nameAndTicker: asset,
-        dateTime: toParsedDateTime(createdEvent.block.datetime),
-        from: {
-          name: fromPortfolio?.name ?? null,
-          accountAddress: fromAccountId,
-        },
-        to: { name: toPortfolio?.name ?? null, accountAddress: toAccountId },
-        nftIds,
-        memo,
-      };
-    },
-  ) as INftMovementItem[]) || [];
+export const parseNftMovements = (
+  transactions: HistoricHolderTransaction[],
+): INftMovementItem[] =>
+  transactions.map((transaction) => {
+    const { assetId, ...rest } = parseHolderTransaction(transaction);
+
+    return {
+      ...rest,
+      ...parseMovementParties(transaction),
+      collection: assetId,
+      nftIds: getNftIds(transaction),
+    };
+  });
 
 export const parseNftTransactions = (
-  dataFromQuery: ITransactionsQueryResponse,
-) => {
-  return (
-    (dataFromQuery.assetTransactions.nodes.map(
-      ({
-        nftIds,
-        assetId,
-        fromIdentityId,
-        toIdentityId,
-        createdEvent: {
-          eventIdx,
-          extrinsicIdx,
-          block: { blockId, datetime },
-        },
-        instructionId,
-        instructionMemo,
-        memo,
-        asset,
-      }) => {
-        return {
-          txId: {
-            eventId: `${blockId}-${eventIdx}`,
-            blockId: blockId.toString(),
-            extrinsicIdx,
-            instructionId: instructionId && removeLeadingZeros(instructionId),
-          },
-          dateTime: toParsedDateTime(datetime),
-          from: fromIdentityId || '',
-          to: toIdentityId || '',
+  transactions: HistoricHolderTransaction[],
+): INftTransactionItem[] =>
+  transactions.map((transaction) => {
+    const { id, ...rest } = parseHolderTransaction(transaction);
 
-          assetId: hexToUuid(assetId),
-          nftIds,
-          nameAndTicker: asset,
-          memo: instructionMemo || memo,
-        };
-      },
-    ) as INftTransactionItem[]) || []
-  );
-};
+    return {
+      ...rest,
+      ...parseTransactionParties(transaction),
+      txId: id,
+      nftIds: getNftIds(transaction),
+    };
+  });

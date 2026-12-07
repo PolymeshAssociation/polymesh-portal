@@ -37,7 +37,7 @@ export interface IMovementParty {
 }
 
 export interface IMovementItem {
-  movementId: string;
+  id: IIdData;
   dateTime: string;
   from: IMovementParty;
   to: IMovementParty;

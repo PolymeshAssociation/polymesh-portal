@@ -19,10 +19,7 @@ export interface IHistoricalDistribution {
   id: IIdData;
   dateTime: string;
   asset: string;
-  currency: {
-    id: string;
-    ticker: string;
-  };
+  currency: string;
   amountAfterTax: number;
   details: IDetails;
 }

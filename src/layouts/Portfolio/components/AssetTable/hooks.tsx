@@ -8,23 +8,20 @@ import {
 } from '@tanstack/react-table';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  IMovementQueryResponse,
-  ITransactionsQueryResponse,
-} from '~/constants/queries/types';
 import { AccountContext } from '~/context/AccountContext';
 import { PolymeshContext } from '~/context/PolymeshContext';
 import { PortfolioContext } from '~/context/PortfolioContext';
-import {
-  portfolioMovementsQuery,
-  transferEventsQuery,
-} from '~/helpers/graphqlQueries';
 import { notifyError } from '~/helpers/notifications';
-import { EBalanceHolder, getBalanceHolder } from '../../helpers';
+import { getPageOptions } from '~/helpers/pagination';
+import {
+  EBalanceHolder,
+  getBalanceHolder,
+  getHolderTransactions,
+  MOVEMENT_FILTERS,
+} from '../../helpers';
 import { columns } from './config';
 import { AssetTableItem, EAssetsTableTabs, ITokenItem } from './constants';
 import {
-  getPortfolioNumber,
   parseAssetsFromBalances,
   parseAssetsFromPortfolios,
   parseAssetsFromSelectedPortfolio,
@@ -49,7 +46,7 @@ export const useAssetTable = (currentTab: EAssetsTableTabs) => {
   const selectedPortfolioId =
     selectedHolder === EBalanceHolder.PORTFOLIO ? portfolioId : null;
   const {
-    api: { gqlClient },
+    api: { sdk },
     state: { middlewareMetadata },
   } = useContext(PolymeshContext);
   const {
@@ -83,7 +80,7 @@ export const useAssetTable = (currentTab: EAssetsTableTabs) => {
       currentTab === EAssetsTableTabs.TOKENS ||
       portfolioLoading ||
       !identity ||
-      !gqlClient ||
+      !sdk ||
       !middlewareMetadata
     ) {
       return;
@@ -93,70 +90,28 @@ export const useAssetTable = (currentTab: EAssetsTableTabs) => {
     setTableDataLoading(true);
 
     (async () => {
-      const offset = pageIndex * pageSize;
-
       try {
-        switch (currentTab) {
-          case EAssetsTableTabs.MOVEMENTS: {
-            const getMovementFilterParams = () => {
-              if (selectedHolder === EBalanceHolder.ACCOUNT) {
-                return { accountAddress: address };
-              }
-              if (selectedHolder === EBalanceHolder.ALL) {
-                return { identityId: identity.did };
-              }
-              return {
-                portfolioNumber: getPortfolioNumber(
-                  identity.did,
-                  selectedPortfolioId,
-                ),
-              };
-            };
-            const { data: movements } =
-              await gqlClient.query<IMovementQueryResponse>({
-                query: portfolioMovementsQuery({
-                  offset,
-                  pageSize,
-                  nonFungible: false,
-                  ...getMovementFilterParams(),
-                }),
-              });
-            if (movements) {
-              const parsedMovements = parseMovements(movements);
-              setTableData(parsedMovements);
-              setTotalPages(
-                Math.ceil(movements.assetTransactions.totalCount / pageSize),
-              );
-              setTotalItems(movements.assetTransactions.totalCount);
-            }
-            break;
-          }
-          case EAssetsTableTabs.TRANSACTIONS: {
-            const { data: transfers } =
-              await gqlClient.query<ITransactionsQueryResponse>({
-                query: transferEventsQuery({
-                  identityId: identity.did,
-                  portfolioId: selectedPortfolioId,
-                  accountAddress:
-                    selectedHolder === EBalanceHolder.ACCOUNT ? address : null,
-                  offset,
-                  pageSize,
-                  nonFungible: false,
-                }),
-              });
-            if (transfers) {
-              const parsedTransfers = parseTransfers(transfers);
-              setTableData(parsedTransfers);
-              setTotalPages(
-                Math.ceil(transfers.assetTransactions.totalCount / pageSize),
-              );
-              setTotalItems(transfers.assetTransactions.totalCount);
-            }
-            break;
-          }
-          default:
-            break;
-        }
+        const isMovements = currentTab === EAssetsTableTabs.MOVEMENTS;
+        const { data, count } = await getHolderTransactions(
+          {
+            sdk,
+            identity,
+            allPortfolios,
+            accountAddress:
+              selectedHolder === EBalanceHolder.ACCOUNT ? address : null,
+            portfolioId: selectedPortfolioId,
+          },
+          {
+            ...getPageOptions(pageIndex, pageSize),
+            ...(isMovements ? MOVEMENT_FILTERS : {}),
+            nonFungible: false,
+          },
+        );
+        const total = count?.toNumber() ?? 0;
+
+        setTableData(isMovements ? parseMovements(data) : parseTransfers(data));
+        setTotalItems(total);
+        setTotalPages(Math.ceil(total / pageSize));
       } catch (error) {
         notifyError((error as Error).message);
       } finally {
@@ -174,7 +129,8 @@ export const useAssetTable = (currentTab: EAssetsTableTabs) => {
     pageIndex,
     selectedHolder,
     address,
-    gqlClient,
+    sdk,
+    allPortfolios,
     middlewareMetadata,
   ]);
 

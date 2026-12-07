@@ -1,3 +1,12 @@
+import { BigNumber, Polymesh } from '@polymeshassociation/polymesh-sdk';
+import {
+  HistoricHolderTransaction,
+  HolderTransactionHistoryOptions,
+  Identity,
+  ResultSet,
+} from '@polymeshassociation/polymesh-sdk/types';
+import { IPortfolioData } from '~/context/PortfolioContext/constants';
+
 export enum EBalanceHolder {
   ALL = 'all',
   ACCOUNT = 'account',
@@ -53,4 +62,45 @@ export const buildBalanceSearchParams = ({
   }
 
   return params;
+};
+
+// Movements are the transfers within an Identity that no instruction made
+export const MOVEMENT_FILTERS = {
+  isInternalTransfer: true,
+  hasInstruction: false,
+};
+
+// The transactions of the selected Account or portfolio, or of the whole
+// Identity when none is selected
+export const getHolderTransactions = async (
+  {
+    sdk,
+    identity,
+    allPortfolios,
+    accountAddress,
+    portfolioId,
+  }: {
+    sdk: Polymesh;
+    identity: Identity;
+    allPortfolios: IPortfolioData[];
+    accountAddress: string | null;
+    portfolioId: string | null;
+  },
+  options: HolderTransactionHistoryOptions,
+): Promise<ResultSet<HistoricHolderTransaction>> => {
+  if (accountAddress) {
+    const account = await sdk.accountManagement.getAccount({
+      address: accountAddress,
+    });
+    return account.getAssetTransactions(options);
+  }
+
+  if (portfolioId) {
+    const selected = allPortfolios.find(({ id }) => id === portfolioId);
+    return selected
+      ? selected.portfolio.getTransactionHistory(options)
+      : { data: [], next: null, count: new BigNumber(0) };
+  }
+
+  return identity.portfolios.getTransactionHistory(options);
 };

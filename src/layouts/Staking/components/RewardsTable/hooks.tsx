@@ -14,8 +14,6 @@ import {
   PaginationState,
 } from '@tanstack/react-table';
 import { Account, MultiSig } from '@polymeshassociation/polymesh-sdk/internal';
-import type { ApolloQueryResult } from '@apollo/client';
-import type { Subscription } from 'zen-observable-ts';
 import { AccountContext } from '~/context/AccountContext';
 
 import {
@@ -24,10 +22,9 @@ import {
   IIdentityRewardItem,
 } from './constants';
 import { columns } from './config';
-import { parseIdentityRewards, parseAccountRewards } from './helpers';
-import { StakingRewardsQuery } from '~/helpers/graphqlQueries';
+import { parseRewards } from './helpers';
 import { notifyError } from '~/helpers/notifications';
-import { IRewardsQueryResponse } from '~/constants/queries/types';
+import { getPageOptions } from '~/helpers/pagination';
 import { PolymeshContext } from '~/context/PolymeshContext';
 import { downloadCSV } from '~/helpers/utils';
 
@@ -46,7 +43,6 @@ export const useRewardTable = (
     (IAccountRewardItem | IIdentityRewardItem)[]
   >([]);
   const {
-    api: { gqlClient },
     state: { middlewareMetadata },
   } = useContext(PolymeshContext);
   const { account, accountLoading, identity, identityLoading } =
@@ -88,7 +84,6 @@ export const useRewardTable = (
     if (
       currentTab !== ERewardTableTabs.IDENTITY_REWARDS ||
       (tabRef.current && currentTab !== tabRef.current && pageIndex !== 0) ||
-      !gqlClient ||
       !middlewareMetadata
     ) {
       return undefined;
@@ -107,50 +102,34 @@ export const useRewardTable = (
       return undefined;
     }
 
-    let querySubscription: Subscription;
+    let isStale = false;
 
     (async () => {
       try {
-        querySubscription = gqlClient
-          .watchQuery({
-            query: StakingRewardsQuery({
-              offset: pageIndex * pageSize,
-              pageSize,
-              identityId: identity?.did,
-            }),
-            fetchPolicy: 'cache-and-network',
-          })
-          .subscribe(
-            ({ data, error }: ApolloQueryResult<IRewardsQueryResponse>) => {
-              setTableLoading(false);
-              if (error) {
-                notifyError(error.message);
-                return;
-              }
-              const parsedData = parseIdentityRewards(data.stakingEvents.nodes);
+        const { data, count } = await identity.getStakingRewards(
+          getPageOptions(pageIndex, pageSize),
+        );
+        if (isStale) return;
+        const total = count?.toNumber() ?? 0;
 
-              setTableData(parsedData);
-              setTotalItems(data.stakingEvents.totalCount);
-              setTotalPages(
-                Math.ceil(data.stakingEvents.totalCount / pageSize),
-              );
-            },
-          );
+        setTableData(parseRewards(data));
+        setTotalItems(total);
+        setTotalPages(Math.ceil(total / pageSize));
       } catch (error) {
-        notifyError((error as Error).message);
+        if (!isStale) notifyError((error as Error).message);
       } finally {
-        tabRef.current = currentTab;
-        identityRef.current = identity.did;
+        if (!isStale) {
+          tabRef.current = currentTab;
+          identityRef.current = identity.did;
+          setTableLoading(false);
+        }
       }
     })();
     return () => {
-      if (querySubscription) {
-        querySubscription.unsubscribe();
-      }
+      isStale = true;
     };
   }, [
     currentTab,
-    gqlClient,
     identity,
     identityLoading,
     middlewareMetadata,
@@ -163,7 +142,6 @@ export const useRewardTable = (
     if (
       currentTab !== ERewardTableTabs.ACCOUNT_REWARDS ||
       (tabRef.current && currentTab !== tabRef.current && pageIndex !== 0) ||
-      !gqlClient ||
       !middlewareMetadata
     ) {
       return undefined;
@@ -183,52 +161,36 @@ export const useRewardTable = (
       return undefined;
     }
 
-    let querySubscription: Subscription;
+    let isStale = false;
 
     (async () => {
       try {
-        querySubscription = gqlClient
-          .watchQuery({
-            query: StakingRewardsQuery({
-              offset: pageIndex * pageSize,
-              pageSize,
-              accountRawKey: account.address,
-            }),
-            fetchPolicy: 'cache-and-network',
-          })
-          .subscribe(
-            ({ data, error }: ApolloQueryResult<IRewardsQueryResponse>) => {
-              setTableLoading(false);
-              if (error) {
-                notifyError(error.message);
-                return;
-              }
-              const parsedData = parseAccountRewards(data.stakingEvents.nodes);
+        const { data, count } = await account.staking.getRewards(
+          getPageOptions(pageIndex, pageSize),
+        );
+        if (isStale) return;
+        const total = count?.toNumber() ?? 0;
 
-              setTableData(parsedData);
-              setTotalItems(data.stakingEvents.totalCount);
-              setTotalPages(
-                Math.ceil(data.stakingEvents.totalCount / pageSize),
-              );
-            },
-          );
+        setTableData(parseRewards(data));
+        setTotalItems(total);
+        setTotalPages(Math.ceil(total / pageSize));
       } catch (error) {
-        notifyError((error as Error).message);
+        if (!isStale) notifyError((error as Error).message);
       } finally {
-        tabRef.current = currentTab;
-        accountRef.current = account;
+        if (!isStale) {
+          tabRef.current = currentTab;
+          accountRef.current = account;
+          setTableLoading(false);
+        }
       }
     })();
     return () => {
-      if (querySubscription) {
-        querySubscription.unsubscribe();
-      }
+      isStale = true;
     };
   }, [
     account,
     accountLoading,
     currentTab,
-    gqlClient,
     middlewareMetadata,
     pageIndex,
     pageSize,
@@ -243,10 +205,6 @@ export const useRewardTable = (
   );
 
   const downloadAllPages = useCallback(async () => {
-    if (!gqlClient) {
-      throw new Error('gqlClient is not provided');
-    }
-
     if (!middlewareMetadata) {
       throw new Error('middlewareMetadata is not provided');
     }
@@ -257,52 +215,30 @@ export const useRewardTable = (
       const pageCount = Math.ceil(totalItems / batchSize);
       const promises: Promise<(IAccountRewardItem | IIdentityRewardItem)[]>[] =
         [];
-      let queryOptions: {
-        offset: number;
-        pageSize: number;
-        identityId?: string;
-        accountRawKey?: string;
-      };
       const headings = ['Event ID', 'Block ID', 'Date Time', 'Stash', 'amount'];
-      if (currentTab === ERewardTableTabs.IDENTITY_REWARDS) {
-        queryOptions = {
-          offset: 0,
-          pageSize: 0,
-          identityId: identity?.did,
-        };
-      } else if (currentTab === ERewardTableTabs.ACCOUNT_REWARDS) {
-        queryOptions = {
-          offset: 0,
-          pageSize: 0,
-          accountRawKey: account?.address,
-        };
-      } else {
-        throw new Error('unknown currentTab value');
-      }
+      const getRewards = (page: number) => {
+        const options = getPageOptions(page, batchSize);
+        if (currentTab === ERewardTableTabs.IDENTITY_REWARDS && identity) {
+          return identity.getStakingRewards(options);
+        }
+        if (currentTab === ERewardTableTabs.ACCOUNT_REWARDS && account) {
+          return account.staking.getRewards(options);
+        }
+        throw new Error('No account or identity to download rewards for');
+      };
 
       const maxPagesPerSecond = 6;
       const delay = 1000 / maxPagesPerSecond; // Delay in milliseconds between queries
 
       for (let page = 0; page < pageCount; page += 1) {
-        const queryOpts = {
-          ...queryOptions,
-          offset: page * batchSize,
-          pageSize: batchSize,
-        };
-
         promises.push(
           (async () => {
             await new Promise((resolve) => {
               setTimeout(resolve, page < maxPagesPerSecond ? 0 : page * delay);
             });
 
-            return gqlClient
-              .query<IRewardsQueryResponse>({
-                query: StakingRewardsQuery(queryOpts),
-              })
-              .then(({ data }) =>
-                parseIdentityRewards(data.stakingEvents.nodes),
-              );
+            const { data } = await getRewards(page);
+            return parseRewards(data);
           })(),
         );
       }
@@ -323,14 +259,7 @@ export const useRewardTable = (
     } finally {
       setDownloadDisabled(false);
     }
-  }, [
-    account?.address,
-    currentTab,
-    gqlClient,
-    identity?.did,
-    middlewareMetadata,
-    totalItems,
-  ]);
+  }, [account, currentTab, identity, middlewareMetadata, totalItems]);
 
   return {
     table: useReactTable<IAccountRewardItem | IIdentityRewardItem>({

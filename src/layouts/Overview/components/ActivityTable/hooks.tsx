@@ -7,20 +7,19 @@ import {
   PaginationState,
 } from '@tanstack/react-table';
 import { ExtrinsicsOrderBy } from '@polymeshassociation/polymesh-sdk/types';
-import { BigNumber } from '@polymeshassociation/polymesh-sdk';
 import { AccountContext } from '~/context/AccountContext';
 import {
   EActivityTableTabs,
   IHistoricalItem,
-  ITransactionItem,
   INftTransactionItem,
 } from './constants';
 import { columns } from './config';
-import { parseExtrinsicHistory, parseTokenActivity } from './helpers';
-import { transferEventsQuery } from '~/helpers/graphqlQueries';
+import { parseExtrinsicHistory } from './helpers';
 import { notifyError } from '~/helpers/notifications';
-import { ITransactionsQueryResponse } from '~/constants/queries/types';
+import { getPageOptions } from '~/helpers/pagination';
 import { PolymeshContext } from '~/context/PolymeshContext';
+import { ITransactionItem } from '~/layouts/Portfolio/components/AssetTable/constants';
+import { parseTransfers } from '~/layouts/Portfolio/components/AssetTable/helpers';
 import { parseNftTransactions } from '~/layouts/Portfolio/components/NftAssetTable/helpers';
 
 export const useActivityTable = (currentTab: EActivityTableTabs) => {
@@ -34,7 +33,6 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
     (IHistoricalItem | ITransactionItem | INftTransactionItem)[]
   >([]);
   const {
-    api: { gqlClient },
     state: { middlewareMetadata },
   } = useContext(PolymeshContext);
   const { account, accountLoading, identity, identityLoading } =
@@ -80,7 +78,6 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
       currentTab !== EActivityTableTabs.HISTORICAL_ACTIVITY ||
       (currentTab !== tabRef.current && pageIndex !== 0) ||
       (account?.address !== accountRef.current && pageIndex !== 0) ||
-      !gqlClient ||
       accountLoading ||
       !account ||
       !middlewareMetadata
@@ -93,8 +90,7 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
       try {
         const { data, count } = await account.getTransactionHistory({
           orderBy: ExtrinsicsOrderBy.BlockIdDesc,
-          size: new BigNumber(pageSize),
-          start: new BigNumber(pageIndex * pageSize),
+          ...getPageOptions(pageIndex, pageSize),
         });
         const parsedData = await parseExtrinsicHistory(data);
         setTableData(parsedData);
@@ -118,7 +114,6 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
     account,
     accountLoading,
     currentTab,
-    gqlClient,
     middlewareMetadata,
     pageIndex,
     pageSize,
@@ -130,7 +125,6 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
       currentTab === EActivityTableTabs.HISTORICAL_ACTIVITY ||
       (currentTab !== tabRef.current && pageIndex !== 0) ||
       (identity?.did !== identityRef.current && pageIndex !== 0) ||
-      !gqlClient ||
       !middlewareMetadata
     ) {
       return;
@@ -150,24 +144,20 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
 
     (async () => {
       try {
-        const { data } = await gqlClient.query<ITransactionsQueryResponse>({
-          query: transferEventsQuery({
-            identityId: identity.did,
-            portfolioId: null,
-            offset: pageIndex * pageSize,
-            pageSize,
-            nonFungible: currentTab === EActivityTableTabs.NFT_ACTIVITY,
-          }),
-        });
+        const isNftActivity = currentTab === EActivityTableTabs.NFT_ACTIVITY;
+        const { data, count } = await identity.portfolios.getTransactionHistory(
+          {
+            ...getPageOptions(pageIndex, pageSize),
+            nonFungible: isNftActivity,
+          },
+        );
+        const total = count?.toNumber() ?? 0;
 
-        const parsedData =
-          currentTab === EActivityTableTabs.TOKEN_ACTIVITY
-            ? parseTokenActivity(data.assetTransactions.nodes)
-            : parseNftTransactions(data);
-
-        setTableData(parsedData);
-        setTotalItems(data.assetTransactions.totalCount);
-        setTotalPages(Math.ceil(data.assetTransactions.totalCount / pageSize));
+        setTableData(
+          isNftActivity ? parseNftTransactions(data) : parseTransfers(data),
+        );
+        setTotalItems(total);
+        setTotalPages(Math.ceil(total / pageSize));
       } catch (error) {
         notifyError((error as Error).message);
       } finally {
@@ -178,7 +168,6 @@ export const useActivityTable = (currentTab: EActivityTableTabs) => {
     })();
   }, [
     currentTab,
-    gqlClient,
     identity,
     identityLoading,
     middlewareMetadata,

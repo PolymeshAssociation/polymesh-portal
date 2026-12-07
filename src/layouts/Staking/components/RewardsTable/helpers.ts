@@ -1,48 +1,14 @@
-import { BigNumber } from '@polymeshassociation/polymesh-sdk';
-import { IStakingRewardEvent } from '~/constants/queries/types';
+import { StakingReward } from '@polymeshassociation/polymesh-sdk/types';
 import { toParsedDateTime } from '~/helpers/dateTime';
-import { IAccountRewardItem, IIdentityRewardItem } from './constants';
+import { IIdentityRewardItem } from './constants';
 
-export const parseIdentityRewards = (rewardEvents: IStakingRewardEvent[]) => {
-  return rewardEvents.map(
-    ({
-      createdEvent: {
-        eventIdx,
-        block: { blockId, datetime },
-      },
-      stashId,
-      amount,
-    }: IStakingRewardEvent) => {
-      return {
-        id: {
-          eventId: `${blockId}-${eventIdx}`,
-          blockId: blockId.toString(),
-        },
-        dateTime: toParsedDateTime(datetime),
-        stash: stashId,
-        amount: new BigNumber(amount).dividedBy(1000000).toString(),
-      };
+export const parseRewards = (rewards: StakingReward[]): IIdentityRewardItem[] =>
+  rewards.map(({ blockNumber, eventIndex, blockDate, stash, amount }) => ({
+    id: {
+      eventId: `${blockNumber}-${eventIndex}`,
+      blockId: blockNumber.toString(),
     },
-  ) as IIdentityRewardItem[];
-};
-
-export const parseAccountRewards = (rewardEvents: IStakingRewardEvent[]) => {
-  return rewardEvents.map(
-    ({
-      createdEvent: {
-        eventIdx,
-        block: { blockId, datetime },
-      },
-      amount,
-    }: IStakingRewardEvent) => {
-      return {
-        id: {
-          eventId: `${blockId}-${eventIdx}`,
-          blockId: blockId.toString(),
-        },
-        dateTime: toParsedDateTime(datetime),
-        amount: new BigNumber(amount).dividedBy(1000000).toString(),
-      };
-    },
-  ) as IAccountRewardItem[];
-};
+    dateTime: toParsedDateTime(blockDate),
+    stash: stash.address,
+    amount: amount.toString(),
+  }));
