@@ -14,6 +14,11 @@ import {
   PaginationState,
 } from '@tanstack/react-table';
 import { Account, MultiSig } from '@polymeshassociation/polymesh-sdk/internal';
+import {
+  MiddlewarePaginationOptions,
+  ResultSet,
+  StakingReward,
+} from '@polymeshassociation/polymesh-sdk/types';
 import { AccountContext } from '~/context/AccountContext';
 
 import {
@@ -22,9 +27,13 @@ import {
   IIdentityRewardItem,
 } from './constants';
 import { columns } from './config';
-import { parseRewards } from './helpers';
+import { parseRewards, REWARD_CSV_HEADINGS, toRewardCsvRows } from './helpers';
 import { notifyError } from '~/helpers/notifications';
-import { getPageOptions } from '~/helpers/pagination';
+import {
+  getAllPages,
+  getPageOptions,
+  MAX_PAGE_SIZE,
+} from '~/helpers/pagination';
 import { PolymeshContext } from '~/context/PolymeshContext';
 import { downloadCSV } from '~/helpers/utils';
 
@@ -49,7 +58,11 @@ export const useRewardTable = (
     useContext(AccountContext);
 
   const [tableLoading, setTableLoading] = useState(true);
-  const [downloadDisabled, setDownloadDisabled] = useState(false);
+  // Rows read so far while a download runs, and the total where known
+  const [downloadProgress, setDownloadProgress] = useState<{
+    read: number;
+    total: number | undefined;
+  } | null>(null);
   const tabRef = useRef<ERewardTableTabs | ''>('');
   const identityRef = useRef<string | undefined>(undefined);
   const accountRef = useRef<Account | MultiSig | null>(null);
@@ -205,61 +218,40 @@ export const useRewardTable = (
   );
 
   const downloadAllPages = useCallback(async () => {
-    if (!middlewareMetadata) {
-      throw new Error('middlewareMetadata is not provided');
+    let owner: string;
+    let getPage: (
+      page?: MiddlewarePaginationOptions,
+    ) => Promise<ResultSet<StakingReward>>;
+
+    if (currentTab === ERewardTableTabs.IDENTITY_REWARDS && identity) {
+      owner = identity.did;
+      getPage = (page) => identity.getStakingRewards(page);
+    } else if (currentTab === ERewardTableTabs.ACCOUNT_REWARDS && account) {
+      owner = account.address;
+      getPage = (page) => account.staking.getRewards(page);
+    } else {
+      notifyError('No account or identity to download rewards for');
+      return;
     }
 
-    setDownloadDisabled(true);
+    setDownloadProgress({ read: 0, total: undefined });
     try {
-      const batchSize = 100;
-      const pageCount = Math.ceil(totalItems / batchSize);
-      const promises: Promise<(IAccountRewardItem | IIdentityRewardItem)[]>[] =
-        [];
-      const headings = ['Event ID', 'Block ID', 'Date Time', 'Stash', 'amount'];
-      const getRewards = (page: number) => {
-        const options = getPageOptions(page, batchSize);
-        if (currentTab === ERewardTableTabs.IDENTITY_REWARDS && identity) {
-          return identity.getStakingRewards(options);
-        }
-        if (currentTab === ERewardTableTabs.ACCOUNT_REWARDS && account) {
-          return account.staking.getRewards(options);
-        }
-        throw new Error('No account or identity to download rewards for');
-      };
-
-      const maxPagesPerSecond = 6;
-      const delay = 1000 / maxPagesPerSecond; // Delay in milliseconds between queries
-
-      for (let page = 0; page < pageCount; page += 1) {
-        promises.push(
-          (async () => {
-            await new Promise((resolve) => {
-              setTimeout(resolve, page < maxPagesPerSecond ? 0 : page * delay);
-            });
-
-            const { data } = await getRewards(page);
-            return parseRewards(data);
-          })(),
-        );
-      }
-
-      const allData = await Promise.all(promises);
-      const parsedData = allData.flat();
-      const extractedData = parsedData.map((item) => {
-        const { id, ...rest } = item;
-        return {
-          eventId: id.eventId,
-          blockId: id.blockId,
-          ...rest,
-        };
+      const rewards = await getAllPages(getPage, {
+        size: MAX_PAGE_SIZE,
+        onProgress: (read, total) => setDownloadProgress({ read, total }),
       });
-      downloadCSV(extractedData, headings, 'rewardTableData.csv');
+
+      downloadCSV(
+        toRewardCsvRows(rewards),
+        REWARD_CSV_HEADINGS,
+        `staking-rewards-${owner}.csv`,
+      );
     } catch (error) {
       notifyError((error as Error).message);
     } finally {
-      setDownloadDisabled(false);
+      setDownloadProgress(null);
     }
-  }, [account, currentTab, identity, middlewareMetadata, totalItems]);
+  }, [account, currentTab, identity]);
 
   return {
     table: useReactTable<IAccountRewardItem | IIdentityRewardItem>({
@@ -283,6 +275,6 @@ export const useRewardTable = (
       (currentTab === 'account' && account !== accountRef.current),
     totalItems,
     downloadAllPages,
-    downloadDisabled,
+    downloadProgress,
   };
 };

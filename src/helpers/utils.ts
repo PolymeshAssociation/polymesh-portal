@@ -1,15 +1,24 @@
 import { Polymesh } from '@polymeshassociation/polymesh-sdk';
 
+// A field holding the delimiter, a quote or a line break is quoted, with its
+// quotes doubled, as RFC 4180 has it
+const toCsvField = (value: string, delimiter: string) =>
+  value.includes(delimiter) || /["\r\n]/.test(value)
+    ? `"${value.replace(/"/g, '""')}"`
+    : value;
+
+// Each row is a list of fields in the order of `headings`
 export const downloadCSV = (
-  data: object[],
+  rows: string[][],
   headings: string[],
   filename: string,
   delimiter = ',',
 ) => {
-  const csvContent = [
-    headings.join(delimiter),
-    ...data.map((row) => Object.values(row).join(delimiter)),
-  ].join('\n');
+  const csvContent = [headings, ...rows]
+    .map((row) =>
+      row.map((field) => toCsvField(field, delimiter)).join(delimiter),
+    )
+    .join('\r\n');
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
 
@@ -22,6 +31,7 @@ export const downloadCSV = (
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 };
 
