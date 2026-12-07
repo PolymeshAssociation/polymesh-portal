@@ -1,8 +1,8 @@
-import { ERawMultiSigStatus } from '~/constants/queries/types';
+import { ProposalStatus } from '@polymeshassociation/polymesh-sdk/types';
 
 export interface IIdData {
   extrinsicIdx: number | null;
-  createdBlockId: string;
+  createdBlockId: string | null;
   proposalId: number;
 }
 
@@ -13,10 +13,10 @@ export interface IVotes {
 
 export interface IHistoricalMultiSigProposals {
   id: IIdData;
-  creatorAccount: string;
+  creatorAccount: string | null;
   module: string;
   call: string;
   votes: IVotes;
-  datetime: string;
-  status: ERawMultiSigStatus;
+  createdAt: Date | null;
+  status: ProposalStatus;
 }

@@ -19,7 +19,6 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
   const [pendingProposals, setPendingProposals] = useState<
     ProposalWithDetails[]
   >([]);
-  const [activeProposalsIds, setActiveProposalIds] = useState<number[]>([]);
   const [unsignedProposals, setUnsignedProposals] = useState<number[]>([]);
   const [pendingProposalsLoading, setPendingProposalsLoading] = useState(false);
   const [shouldRefreshData, setShouldRefreshData] = useState(true);
@@ -83,7 +82,6 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
     ) {
       setPendingProposals([]);
       setUnsignedProposals([]);
-      setActiveProposalIds([]);
       setShouldRefreshData(true);
       setPendingProposalsLoading(accountLoading || false);
       return;
@@ -124,9 +122,6 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
         const proposals = await multiSigAccount.getProposals();
         const activeProposalsWithDetails =
           await filterProposalsToActive(proposals);
-        const activeProposals = activeProposalsWithDetails.map((proposal) =>
-          proposal.id.toNumber(),
-        );
 
         const proposalsNotVoted = activeProposalsWithDetails.reduce(
           (acc: number[], proposalWithDetails: ProposalWithDetails) => {
@@ -144,12 +139,10 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
         );
 
         setUnsignedProposals(proposalsNotVoted);
-        setActiveProposalIds(activeProposals);
         setPendingProposals(activeProposalsWithDetails);
       } catch (error) {
         notifyError((error as Error).message);
         setUnsignedProposals([]);
-        setActiveProposalIds([]);
         setPendingProposals([]);
       } finally {
         setPendingProposalsLoading(false);
@@ -168,7 +161,6 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
 
   const contextValue = useMemo(
     () => ({
-      activeProposalsIds,
       multiSigAccountKey: multiSigAccount?.address || '',
       multiSigLoading,
       pendingProposals,
@@ -181,7 +173,6 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
       unsignedProposals,
     }),
     [
-      activeProposalsIds,
       multiSigAccount?.address,
       multiSigLoading,
       multisigDetails,

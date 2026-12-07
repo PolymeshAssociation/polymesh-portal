@@ -78,11 +78,11 @@ export const columns = [
       );
     },
   }),
-  columnHelper.accessor('datetime', {
+  columnHelper.accessor('createdAt', {
     header: 'Created At',
     cell: (info) => {
       const data = info.getValue();
-      return <DateTimeCell date={data} />;
+      return <DateTimeCell date={data} fallback="-" />;
     },
   }),
   columnHelper.accessor('status', {

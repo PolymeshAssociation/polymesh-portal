@@ -1,11 +1,11 @@
 import { FC, useState } from 'react';
 import { Icon, Table } from '~/components';
-import { IRawMultiSigVote } from '~/constants/queries/types';
+import { IMultiSigVote } from '../../../../types';
 import { useSignersTable } from './hooks';
 import { StyledSignersContainer, StyledHeader } from './styles';
 
 interface ISignersDropdownProps {
-  votes: IRawMultiSigVote[];
+  votes: IMultiSigVote[];
   isHistorical: boolean;
 }
 

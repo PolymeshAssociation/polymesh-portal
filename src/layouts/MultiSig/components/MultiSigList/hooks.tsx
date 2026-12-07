@@ -1,31 +1,21 @@
 import { useState, useContext, useEffect } from 'react';
+import { ProposalStatus } from '@polymeshassociation/polymesh-sdk/types';
 import { useMultiSigContext } from '~/context/MultiSigContext';
 import { notifyError } from '~/helpers/notifications';
-import { IMultiSigListItem, TMultiSigArgs } from '../../types';
+import { getAllPages } from '~/helpers/pagination';
+import { IMultiSigListItem } from '../../types';
 import { AccountContext } from '~/context/AccountContext';
 import { PolymeshContext } from '~/context/PolymeshContext';
-import { IProposalQueryResponse } from '~/constants/queries/types';
-import { getMultisigProposalsQuery } from '~/helpers/graphqlQueries';
-import { splitCamelCase } from '~/helpers/formatters';
-import { parseRawMultiSigProposal } from '../../helpers';
+import { parsePendingProposal } from '../../helpers';
 
 export const useMultiSigList = () => {
   const [proposalsList, setProposalsList] = useState<IMultiSigListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const {
-    api: { gqlClient },
-  } = useContext(PolymeshContext);
   const { multiSigAccount } = useContext(AccountContext);
   const {
-    api: { polkadotApi },
     state: { middlewareMetadata },
   } = useContext(PolymeshContext);
-  const {
-    activeProposalsIds,
-    multiSigAccountKey,
-    pendingProposals,
-    pendingProposalsLoading,
-  } = useMultiSigContext();
+  const { pendingProposals, pendingProposalsLoading } = useMultiSigContext();
 
   useEffect(() => {
     if (pendingProposalsLoading) {
@@ -34,19 +24,10 @@ export const useMultiSigList = () => {
   }, [pendingProposalsLoading]);
 
   useEffect(() => {
-    if (
-      pendingProposalsLoading ||
-      !polkadotApi ||
-      !gqlClient ||
-      !middlewareMetadata
-    ) {
+    if (pendingProposalsLoading || !middlewareMetadata) {
       return;
     }
-    if (
-      !multiSigAccount ||
-      !pendingProposals.length ||
-      !activeProposalsIds.length
-    ) {
+    if (!multiSigAccount || !pendingProposals.length) {
       setProposalsList([]);
       setIsLoading(false);
       return;
@@ -56,63 +37,23 @@ export const useMultiSigList = () => {
 
     (async () => {
       try {
-        const {
-          data: {
-            multiSigProposals: { nodes },
-          },
-        } = await gqlClient.query<IProposalQueryResponse>({
-          query: getMultisigProposalsQuery({
-            multisigId: multiSigAccount.address,
-            ids: activeProposalsIds,
+        const indexedProposals = await getAllPages((page) =>
+          multiSigAccount.getHistoricalProposals({
+            ...page,
+            status: ProposalStatus.Active,
           }),
-        });
+        );
 
-        const list = pendingProposals.map((proposal) => {
-          const currentProposal = nodes.find(
-            (multiSigProposal) =>
-              multiSigProposal.proposalId === proposal.id.toNumber(),
-          );
-
-          if (!currentProposal)
-            throw new Error(
-              `Query response not found for proposal ID ${proposal.id.toNumber()}`,
-            );
-          const {
-            txTag,
-            args,
-            status,
-            approvalAmount,
-            rejectionAmount,
-            expiry,
-          } = proposal;
-          const {
-            createdBlock: { blockId: createdBlockId },
-            creatorAccount,
-            extrinsicIdx,
-            updatedBlock: { blockId: updatedBlockId },
-            votes,
-            datetime,
-          } = parseRawMultiSigProposal(currentProposal);
-          const [module, call] = txTag.split('.');
-
-          return {
-            expiry,
-            status,
-            approvalCount: approvalAmount.toNumber(),
-            rejectionCount: rejectionAmount.toNumber(),
-            args: args as TMultiSigArgs,
-            call: splitCamelCase(call),
-            proposalId: proposal.id.toNumber(),
-            module: splitCamelCase(module),
-            createdBlock: { blockId: createdBlockId },
-            creatorAccount,
-            updatedBlock: { blockId: updatedBlockId },
-            extrinsicIdx,
-            datetime,
-            votes,
-          };
-        });
-        setProposalsList(list);
+        setProposalsList(
+          pendingProposals.map((pending) =>
+            parsePendingProposal(
+              pending,
+              indexedProposals.find(({ proposal }) =>
+                proposal.id.eq(pending.id),
+              ),
+            ),
+          ),
+        );
       } catch (error) {
         notifyError((error as Error).message);
       } finally {
@@ -120,14 +61,10 @@ export const useMultiSigList = () => {
       }
     })();
   }, [
-    activeProposalsIds,
-    gqlClient,
     middlewareMetadata,
     multiSigAccount,
-    multiSigAccountKey,
     pendingProposals,
     pendingProposalsLoading,
-    polkadotApi,
   ]);
 
   return {

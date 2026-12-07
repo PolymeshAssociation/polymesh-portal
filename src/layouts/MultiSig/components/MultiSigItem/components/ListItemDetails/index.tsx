@@ -25,11 +25,8 @@ export const ListItemDetails: React.FC<IListItemDetailsProps> = ({
       />
       {detailsExpanded && (
         <>
-          <SignersDropdown
-            votes={item.votes.nodes}
-            isHistorical={isHistorical}
-          />
-          {item?.args && (
+          <SignersDropdown votes={item.votes} isHistorical={isHistorical} />
+          {item.args && (
             <ArgsTable
               rawArgs={item.args}
               module={item.module}

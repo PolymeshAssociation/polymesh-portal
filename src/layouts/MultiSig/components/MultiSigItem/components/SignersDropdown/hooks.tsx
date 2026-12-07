@@ -7,7 +7,7 @@ import {
   PaginationState,
 } from '@tanstack/react-table';
 import { useMultiSigContext } from '~/context/MultiSigContext';
-import { IRawMultiSigVote } from '~/constants/queries/types';
+import { IMultiSigVote } from '../../../../types';
 import { useWindowWidth } from '~/hooks/utility';
 import { getColumns } from './config';
 import { ISignerItem } from './constants';
@@ -16,7 +16,7 @@ import { AccountContext } from '~/context/AccountContext';
 const defaultPageSize = 10;
 
 export const useSignersTable = (
-  votes: IRawMultiSigVote[],
+  votes: IMultiSigVote[],
   isHistorical: boolean,
 ) => {
   const { isMobile, isTablet } = useWindowWidth();
@@ -39,15 +39,13 @@ export const useSignersTable = (
   const isSmallScreen = isMobile || isTablet;
 
   const signersList = useMemo(() => {
-    const list: ISignerItem[] = votes.map(
-      ({ action, signer: { signerValue } }) => ({
-        address: signerValue,
-        status: action ?? 'Voted',
-      }),
-    );
+    const list: ISignerItem[] = votes.map(({ action, address }) => ({
+      address,
+      status: action ?? 'Voted',
+    }));
     if (!isHistorical) {
       signers.forEach((signer) => {
-        if (!votes.some((vote) => vote.signer.signerValue === signer)) {
+        if (!votes.some((vote) => vote.address === signer)) {
           list.push({
             address: signer,
             status: 'Pending',
