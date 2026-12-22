@@ -1564,9 +1564,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@polymeshassociation/polymesh-sdk@npm:32.0.0-beta.1":
-  version: 32.0.0-beta.1
-  resolution: "@polymeshassociation/polymesh-sdk@npm:32.0.0-beta.1"
+"@polymeshassociation/polymesh-sdk@npm:32.0.0-beta.7":
+  version: 32.0.0-beta.7
+  resolution: "@polymeshassociation/polymesh-sdk@npm:32.0.0-beta.7"
   dependencies:
     "@apollo/client": "npm:^3.8.1"
     "@polkadot/api": "npm:16.5.2"
@@ -1586,7 +1586,7 @@ __metadata:
     semver: "npm:^7.5.4"
     ts-morph: "npm:^25.0.1"
     ws: "npm:^8.18.3"
-  checksum: 10c0/0ba176e4e52280b355f16e091002b99ce49177ee9d34bfa5814f528a62163d8dcbefe9ca130be0e01e687aeb35fcb7565d0e8780e25d696b0ff3f911619d2c49
+  checksum: 10c0/d16f937ce4836f7c24358b03a332690d223fb557620b0150b1cc2231a70b001fcca6e30b768250d8d2f28b52e3964c956d69ec9c8b1cd738d0349a69db255d9c
   languageName: node
   linkType: hard
 
@@ -6618,7 +6618,7 @@ __metadata:
     "@polkadot/util": "npm:13.5.9"
     "@polkadot/util-crypto": "npm:13.5.9"
     "@polymeshassociation/browser-extension-signing-manager": "npm:^2.5.0"
-    "@polymeshassociation/polymesh-sdk": "npm:32.0.0-beta.1"
+    "@polymeshassociation/polymesh-sdk": "npm:32.0.0-beta.7"
     "@polymeshassociation/polymesh-types": "npm:^7.4.0"
     "@polymeshassociation/walletconnect-signing-manager": "npm:^2.0.0"
     "@tanstack/react-table": "npm:^8.20.5"
