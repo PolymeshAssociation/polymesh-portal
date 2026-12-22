@@ -1,5 +1,6 @@
 import { BigNumber } from '@polymeshassociation/polymesh-sdk';
 import {
+  ErrorCode,
   MiddlewarePaginationOptions,
   ResultSet,
 } from '@polymeshassociation/polymesh-sdk/types';
@@ -19,16 +20,32 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-// A failed read is tried again after a growing pause, so that a rate limit
-// the middleware applies to a burst of reads delays a long read rather than
-// failing it
+// The SDK reports every failed middleware read as a MiddlewareError and keeps
+// only its message: Apollo's "Received status code 429", or the message in
+// the response body when it has one. A network failure is the browser's
+// "Failed to fetch" (Chrome), "NetworkError ..." (Firefox) or "Load failed"
+// (Safari)
+const TRANSIENT_ERROR =
+  /status code (429|502|503|504)\b|too many requests|rate limit|failed to fetch|networkerror|load failed/i;
+
+// The SDK doesn't export PolymeshError, so its code is read off the error
+const isTransient = (error: unknown) =>
+  error instanceof Error &&
+  (error as Error & { code?: unknown }).code === ErrorCode.MiddlewareError &&
+  TRANSIENT_ERROR.test(error.message);
+
+// A read refused by a rate limit, or lost to the network, is tried again
+// after a growing pause, so that a long read is delayed rather than failed.
+// Any other error, such as a row the SDK can't read, fails at once
 const withRetry = async <T>(read: () => Promise<T>): Promise<T> => {
   for (let attempt = 0; ; attempt += 1) {
     try {
       // eslint-disable-next-line no-await-in-loop
       return await read();
     } catch (error) {
-      if (attempt >= RETRY_DELAYS_MS.length) throw error;
+      if (attempt >= RETRY_DELAYS_MS.length || !isTransient(error)) {
+        throw error;
+      }
       // eslint-disable-next-line no-await-in-loop
       await wait(RETRY_DELAYS_MS[attempt]);
     }
