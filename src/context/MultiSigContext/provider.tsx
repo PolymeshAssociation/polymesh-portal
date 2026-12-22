@@ -27,7 +27,7 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
   const [multiSigLoading, setMultiSigLoading] = useState(true);
   const [multiSigDetailsLoading, setMultiSigDetailsLoading] = useState(false);
   const {
-    api: { sdk, gqlClient },
+    api: { sdk },
   } = useContext(PolymeshContext);
 
   const {
@@ -76,7 +76,6 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
       accountLoading ||
       !accountIsMultisigSigner ||
       !sdk ||
-      !gqlClient ||
       !multiSigAccount?.address ||
       !currentAccount
     ) {
@@ -153,7 +152,6 @@ const MultiSigProvider = ({ children }: IMultiSigProviderProps) => {
     accountIsMultisigSigner,
     accountLoading,
     currentAccount,
-    gqlClient,
     sdk,
     shouldRefreshData,
     multiSigAccount,
