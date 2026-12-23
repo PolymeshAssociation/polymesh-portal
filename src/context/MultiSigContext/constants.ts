@@ -2,7 +2,6 @@ import { MultiSigProposal } from '@polymeshassociation/polymesh-sdk/internal';
 import { MultiSigProposalDetails } from '@polymeshassociation/polymesh-sdk/types';
 
 export interface IMultiSigContext {
-  activeProposalsIds: number[];
   multiSigAccountKey: string;
   multiSigLoading: boolean;
   pendingProposals: ProposalWithDetails[];
@@ -14,7 +13,6 @@ export interface IMultiSigContext {
 }
 
 export const initialState: IMultiSigContext = {
-  activeProposalsIds: [],
   multiSigAccountKey: '',
   multiSigLoading: true,
   pendingProposals: [],

@@ -26,6 +26,11 @@ export const isPortfolioHolder = (
   holder: AssetHolder,
 ): holder is DefaultPortfolio | NumberedPortfolio => 'owner' in holder;
 
+// The default portfolio has no id: its number on chain is 0
+export const getPortfolioNumber = (
+  portfolio: DefaultPortfolio | NumberedPortfolio,
+) => ('id' in portfolio ? portfolio.id.toString() : '0');
+
 export const getAssetHolderIdentifier = (holder: AssetHolder): string => {
   if (isPortfolioHolder(holder)) {
     return getDidIdentifier(holder.owner.did);

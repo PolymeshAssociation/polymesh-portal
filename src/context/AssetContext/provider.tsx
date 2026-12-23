@@ -30,7 +30,7 @@ interface IProviderProps {
 
 const AssetProvider = ({ children }: IProviderProps) => {
   const {
-    api: { sdk, gqlClient },
+    api: { sdk },
   } = useContext(PolymeshContext);
   const { identity, identityLoading } = useContext(AccountContext);
   const [assetsLoading, setAssetsLoading] = useState(false);
@@ -70,7 +70,7 @@ const AssetProvider = ({ children }: IProviderProps) => {
       assetIdentifier: string | Asset,
       forceRefresh = false,
     ): Promise<IAssetDetails | undefined> => {
-      if (!sdk || !gqlClient) return undefined;
+      if (!sdk) return undefined;
 
       let asset: Asset;
       if (typeof assetIdentifier === 'string') {
@@ -203,7 +203,7 @@ const AssetProvider = ({ children }: IProviderProps) => {
         return undefined;
       }
     },
-    [sdk, gqlClient, fetchAsset],
+    [sdk, fetchAsset],
   );
 
   const refreshGlobalMetadata = useCallback(async () => {

@@ -1,38 +1,17 @@
 import {
   AssetDetails,
   FungibleAsset,
+  HistoricHolderTransaction,
   PortfolioBalance,
 } from '@polymeshassociation/polymesh-sdk/types';
-import { hexToUuid } from '@polymeshassociation/polymesh-sdk/utils';
-import { balanceToBigNumber } from '@polymeshassociation/polymesh-sdk/utils/conversion';
-import {
-  IMovementQueryResponse,
-  ITransactionsQueryResponse,
-} from '~/constants/queries/types';
 import { IPortfolioData } from '~/context/PortfolioContext/constants';
 import { toParsedDateTime } from '~/helpers/dateTime';
-import { removeLeadingZeros } from '~/helpers/formatters';
 import {
   IIdData,
   IMovementItem,
   ITokenItem,
   ITransactionItem,
 } from './constants';
-
-export const getPortfolioNumber = (
-  identityId: string | undefined,
-  portfolioId: string | null,
-) => {
-  if (!identityId) return '';
-
-  if (portfolioId === null) {
-    return identityId;
-  }
-
-  const portfolioNumber = portfolioId ? Number(portfolioId) : '';
-
-  return `${identityId}/${Number.isNaN(portfolioNumber) ? 0 : portfolioNumber}`;
-};
 
 const assetDetailsCache = new Map<string, AssetDetails>();
 
@@ -139,77 +118,95 @@ export const parseAssetsFromSelectedPortfolio = async (
   return Promise.all(assetPromises) as Promise<ITokenItem[]>;
 };
 
+// What a fungible Asset's transaction and an NFT collection's have in common
+export const parseHolderTransaction = ({
+  asset,
+  assetName,
+  assetTicker,
+  blockDate,
+  blockNumber,
+  eventIndex,
+  extrinsicIndex,
+  instructionId,
+  instructionMemo,
+  memo,
+}: HistoricHolderTransaction) => ({
+  id: {
+    eventId: `${blockNumber}-${eventIndex}`,
+    blockId: blockNumber.toString(),
+    extrinsicIdx: extrinsicIndex?.toNumber() ?? null,
+    instructionId: instructionId?.toString() ?? null,
+  },
+  dateTime: toParsedDateTime(blockDate),
+  assetId: asset.id,
+  nameAndTicker: { name: assetName ?? '', ticker: assetTicker ?? '' },
+  memo: instructionMemo || memo || null,
+});
+
+export const parseTransactionParties = ({
+  fromIdentity,
+  toIdentity,
+}: HistoricHolderTransaction) => ({
+  from: fromIdentity?.did ?? '',
+  to: toIdentity?.did ?? '',
+});
+
+export const parseMovementParties = ({
+  fromAccount,
+  fromPortfolioName,
+  toAccount,
+  toPortfolioName,
+}: HistoricHolderTransaction) => ({
+  from: {
+    name: fromPortfolioName,
+    accountAddress: fromAccount?.address ?? null,
+  },
+  to: { name: toPortfolioName, accountAddress: toAccount?.address ?? null },
+});
+
+const getAmount = (transaction: HistoricHolderTransaction) =>
+  'amount' in transaction ? transaction.amount.toString() : '0';
+
 export const parseMovements = (
-  dataFromQuery: IMovementQueryResponse,
+  transactions: HistoricHolderTransaction[],
 ): IMovementItem[] =>
-  (dataFromQuery.portfolioMovements.nodes.map(
-    ({
+  transactions.map((transaction) => {
+    const { id, assetId, nameAndTicker, dateTime, memo } =
+      parseHolderTransaction(transaction);
+
+    return {
       id,
-      amount,
-      asset,
+      dateTime,
+      ...parseMovementParties(transaction),
+      amount: getAmount(transaction),
       assetId,
-      from,
-      fromAccount,
-      to,
-      toAccount,
-      createdBlock,
-    }) => {
-      const [paddedBlockId, paddedEventIdx] = id.split('/');
-      return {
-        movementId: `${removeLeadingZeros(paddedBlockId)}-${removeLeadingZeros(paddedEventIdx)}`,
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
-        amount: amount && balanceToBigNumber(amount).toString(),
-        assetId: hexToUuid(assetId),
-        tokenDetails: asset,
-        dateTime: toParsedDateTime(createdBlock.datetime),
-        from: { name: from?.name ?? null, accountAddress: fromAccount },
-        to: { name: to?.name ?? null, accountAddress: toAccount },
-      };
-    },
-  ) as IMovementItem[]) || [];
+      tokenDetails: nameAndTicker,
+      memo,
+    };
+  });
 
 export const parseTransfers = (
-  dataFromQuery: ITransactionsQueryResponse,
-): ITransactionItem[] => {
-  return (
-    (dataFromQuery.assetTransactions.nodes.map(
-      ({
-        amount,
-        assetId,
-        datetime,
-        fromIdentityId,
-        toIdentityId,
-        createdBlock,
-        instructionId,
-        extrinsicIdx,
-        asset,
-        eventIdx,
-      }) => {
-        return {
-          id: {
-            eventId: `${createdBlock.blockId}-${eventIdx}`,
-            blockId: createdBlock.blockId.toString(),
-            extrinsicIdx,
-            instructionId,
-          },
-          dateTime: toParsedDateTime(datetime),
-          from: fromIdentityId || '',
-          to: toIdentityId || '',
+  transactions: HistoricHolderTransaction[],
+): ITransactionItem[] =>
+  transactions.map((transaction) => {
+    const { id, assetId, nameAndTicker, dateTime, memo } =
+      parseHolderTransaction(transaction);
 
-          amount: amount ? (amount / 1_000_000).toString() : '0',
-          asset: hexToUuid(assetId),
-          tokenDetails: asset,
-        };
-      },
-    ) as ITransactionItem[]) || []
-  );
-};
+    return {
+      id,
+      dateTime,
+      ...parseTransactionParties(transaction),
+      amount: getAmount(transaction),
+      asset: assetId,
+      tokenDetails: nameAndTicker,
+      memo,
+    };
+  });
 
 export const createTokenActivityLink = (data: IIdData | undefined) => {
   if (!data) return '';
 
-  if (!data.extrinsicIdx) {
+  if (data.extrinsicIdx === null) {
     return `${import.meta.env.VITE_SUBSCAN_URL}block/${
       data.blockId
     }?tab=event&&event=${data.eventId}`;

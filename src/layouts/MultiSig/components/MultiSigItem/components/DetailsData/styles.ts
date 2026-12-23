@@ -84,8 +84,9 @@ export const StyledStatus = styled.div`
     background: ${({ theme }) => theme.colors.successBackground};
     color: ${({ theme }) => theme.colors.textSuccess};
   }
+  &.expired,
   &.failed,
-  &.deleted,
+  &.invalid,
   &.rejected {
     background: #fae6e8;
     color: #db2c3e;

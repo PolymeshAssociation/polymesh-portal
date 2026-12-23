@@ -19,7 +19,7 @@ import { ITransactionItem } from '~/layouts/Portfolio/components/AssetTable/cons
 const createTokenActivityLink = (data: IIdData | undefined) => {
   if (!data) return '';
 
-  if (!data.extrinsicIdx) {
+  if (data.extrinsicIdx === null) {
     return `${import.meta.env.VITE_SUBSCAN_URL}block/${
       data.blockId
     }?tab=event&&event=${data.eventId}`;

@@ -4,9 +4,9 @@ export interface IIdData {
 }
 
 export interface IDetails {
-  amount: number;
-  taxPercentage: number;
-  perShare: number;
+  amount: string;
+  taxPercentage: string;
+  perShare: string;
   distributionId: string;
   portfolio: {
     did: string;
@@ -19,10 +19,7 @@ export interface IHistoricalDistribution {
   id: IIdData;
   dateTime: string;
   asset: string;
-  currency: {
-    id: string;
-    ticker: string;
-  };
-  amountAfterTax: number;
+  currency: string;
+  amountAfterTax: string;
   details: IDetails;
 }

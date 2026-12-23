@@ -13,6 +13,7 @@ import { InstructionsContext } from '~/context/InstructionsContext';
 import { PolymeshContext } from '~/context/PolymeshContext';
 import { useTransactionStatusContext } from '~/context/TransactionStatusContext';
 import { notifyError } from '~/helpers/notifications';
+import { getAllPages } from '~/helpers/pagination';
 import { useWindowWidth } from '~/hooks/utility';
 import { calculateCounterparties } from '../../helpers';
 import {
@@ -119,9 +120,12 @@ export const TransfersList: React.FC<ITransfersListProps> = ({ sortBy }) => {
           .slice(currentItems.first - 1, currentItems.last)
           .map(async (instruction) => {
             try {
-              const { data: legs } = await instruction.getLegs();
-              const { data: affirmations } =
-                await instruction.getAffirmations();
+              const legs = await getAllPages((page) =>
+                instruction.getLegs(page),
+              );
+              const affirmations = await getAllPages((page) =>
+                instruction.getAffirmations(page),
+              );
               const details = await instruction.details();
               const uniqueAffirmations = dedupeAffirmations(affirmations);
               const legErrors = await Promise.all(
@@ -129,7 +133,7 @@ export const TransfersList: React.FC<ITransfersListProps> = ({ sortBy }) => {
                   leg,
                   errors: await getLegErrors({
                     leg,
-                    affirmationsData: uniqueAffirmations,
+                    affirmationsData: affirmations,
                     instructionDetails: details,
                     latestBlock: block.toNumber(),
                   }),
